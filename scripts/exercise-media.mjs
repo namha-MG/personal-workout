@@ -30,20 +30,32 @@ const poses = {
   row: [row, rowUp], press: [press, pressDown]
 };
 
-const width = 320;
-const height = 180;
-const palette = { bg: '151a23', floor: '232b37', grid: '252e39', far: '7887a1', near: 'd5fa55', skin: 'f3dabd', prop: 'b8aaff' };
-const input = process.argv[2] ?? 'ffmpeg';
+const cues = {
+  squat: ['Đẩy hông ra sau, giữ gót chạm sàn.', 'Đứng thẳng lên từ từ.'],
+  pushup: ['Gập khuỷu, đưa ngực gần tường.', 'Đẩy ra, giữ thân thẳng.'],
+  bridge: ['Siết mông và nâng hông.', 'Hạ hông xuống có kiểm soát.'],
+  deadbug: ['Duỗi tay và chân đối diện.', 'Thu tay và chân về.', 'Đổi bên, giữ lưng dưới ổn định.', 'Thu tay và chân về.'],
+  march: ['Nâng một gối và vung tay đối diện.', 'Đặt chân xuống nhẹ nhàng.', 'Nâng gối bên kia.', 'Trở về tư thế đứng.'],
+  bird: ['Duỗi tay và chân đối diện.', 'Thu tay và chân về.', 'Đổi bên, giữ hông hướng xuống.', 'Về tư thế chống tay và gối.'],
+  goblet: ['Giữ tạ sát ngực, hạ hông.', 'Đứng lên có kiểm soát.'],
+  row: ['Kéo khuỷu về phía hông.', 'Hạ tạ xuống từ từ.'],
+  press: ['Hạ tạ đến khi tay trên chạm sàn.', 'Đẩy tạ lên, giữ cổ tay thẳng.']
+};
+
+const width = 384;
+const height = 216;
+const pixelScale = 3;
+const rasterWidth = width * pixelScale;
+const rasterHeight = height * pixelScale;
+const fps = 24;
+const palette = { bg: 'f3f5ee', floor: '9daaa1', far: '795d96', near: '087164', torso: '193e37', skin: '304640', joint: 'f3f5ee', prop: '525e78' };
+const ffmpeg = process.argv[2] ?? 'ffmpeg';
 const folder = new URL('../public/assets/', import.meta.url);
 
-function scene(id, pose) {
+function figure(id, pose) {
   const shapes = [];
   const line = (a, b, color, weight) => shapes.push({ a, b, color, weight });
   const circle = (a, color, radius) => line(a, a, color, radius * 2);
-  for (let x = 28; x <= 292; x += 22) {
-    for (let y = 24; y <= 134; y += 22) circle([x, y], 'grid', 1);
-  }
-  line([28, 159], [292, 159], 'floor', 2);
   if (id === 'pushup') line([234, 40], [234, 157], 'prop', 4);
   if (id === 'row') {
     line([72, 125], [117, 125], 'prop', 5);
@@ -51,14 +63,30 @@ function scene(id, pose) {
     line([110, 127], [110, 157], 'prop', 3);
   }
   if (['bridge', 'deadbug', 'bird', 'press'].includes(id)) line([59, 157], [232, 157], 'prop', 4);
-  for (const [a, b] of [[1, 7], [7, 8], [2, 9], [9, 10]]) line(pose[a], pose[b], 'far', 7);
-  line(pose[1], pose[2], 'near', 13);
-  for (const [a, b] of [[1, 3], [3, 4], [2, 5], [5, 6]]) line(pose[a], pose[b], 'near', 8);
-  circle(pose[0], 'skin', 10);
+  function limbs(elbow, hand, knee, foot, color, size) {
+    line(pose[1], pose[elbow], color, size);
+    line(pose[elbow], pose[hand], color, size - 1);
+    line(pose[2], pose[knee], color, size + 2);
+    line(pose[knee], pose[foot], color, size);
+    circle(pose[elbow], 'joint', 2.1);
+    circle(pose[knee], 'joint', 2.4);
+    circle(pose[hand], color, size / 1.9);
+    const [x, y] = pose[foot];
+    const direction = id === 'row' || id === 'bird' ? -1 : 1;
+    line([x - 1, y], [x + 7 * direction, y], color, size - 2);
+  }
+  limbs(7, 8, 9, 10, 'far', 7);
+  line(pose[0], pose[1], 'skin', 6);
+  line(pose[1], pose[2], 'torso', 15);
+  limbs(3, 4, 5, 6, 'near', 9);
+  circle(pose[0], 'skin', 11);
+  const [headX, headY] = pose[0];
+  const facing = ['bird', 'row'].includes(id) ? -1 : 1;
+  circle([headX + 4.5 * facing, headY - 1], 'joint', 1.5);
   const dumbbell = ([x, y]) => {
-    line([x - 8, y], [x + 8, y], 'prop', 4);
-    line([x - 8, y - 4], [x - 8, y + 4], 'prop', 4);
-    line([x + 8, y - 4], [x + 8, y + 4], 'prop', 4);
+    line([x - 9, y], [x + 9, y], 'prop', 4);
+    line([x - 9, y - 5], [x - 9, y + 5], 'prop', 6);
+    line([x + 9, y - 5], [x + 9, y + 5], 'prop', 6);
   };
   if (id === 'goblet' || id === 'row') dumbbell(pose[4]);
   if (id === 'press') {
@@ -68,8 +96,21 @@ function scene(id, pose) {
   return shapes;
 }
 
+function frameScene(id, posesForExercise) {
+  const allShapes = posesForExercise.flatMap(pose => figure(id, pose));
+  const left = Math.min(...allShapes.map(({ a, b, weight }) => Math.min(a[0], b[0]) - weight / 2));
+  const right = Math.max(...allShapes.map(({ a, b, weight }) => Math.max(a[0], b[0]) + weight / 2));
+  const top = Math.min(...allShapes.map(({ a, b, weight }) => Math.min(a[1], b[1]) - weight / 2));
+  const scale = Math.min((width - 42) / (right - left), (height - 46) / (161 - top));
+  const transform = ([x, y]) => [width / 2 + (x - (left + right) / 2) * scale, height - 34 + (y - 161) * scale];
+  const ground = { a: [18, height - 33], b: [width - 18, height - 33], color: 'floor', weight: 1.2 };
+  return pose => [ground, ...figure(id, pose).map(({ a, b, color, weight }) => ({
+    a: transform(a), b: a === b ? null : transform(b), color, weight: weight * scale
+  }))];
+}
+
 function poster(shapes) {
-  const content = shapes.map(({ a, b, color, weight }) => a === b
+  const content = shapes.map(({ a, b, color, weight }) => !b
     ? `<circle cx="${a[0]}" cy="${a[1]}" r="${weight / 2}" fill="#${palette[color]}"/>`
     : `<path d="M${a.join(' ')} L${b.join(' ')}" stroke="#${palette[color]}" stroke-width="${weight}" stroke-linecap="round"/>`).join('');
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="#${palette.bg}"/>${content}</svg>`;
@@ -77,37 +118,68 @@ function poster(shapes) {
 
 const rgb = Object.fromEntries(Object.entries(palette).map(([key, value]) => [key, Buffer.from(value, 'hex')]));
 function raster(shapes) {
-  const pixels = Buffer.alloc(width * height * 3, rgb.bg);
+  const pixels = Buffer.alloc(rasterWidth * rasterHeight * 3, rgb.bg);
   for (const { a, b, color, weight } of shapes) {
-    const r = weight / 2;
-    const dx = b[0] - a[0];
-    const dy = b[1] - a[1];
+    const r = weight * pixelScale / 2;
+    const ax = a[0] * pixelScale;
+    const ay = a[1] * pixelScale;
+    const bx = (b ?? a)[0] * pixelScale;
+    const by = (b ?? a)[1] * pixelScale;
+    const dx = bx - ax;
+    const dy = by - ay;
     const length = dx * dx + dy * dy;
-    for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1]) - r)); y <= Math.min(height - 1, Math.ceil(Math.max(a[1], b[1]) + r)); y++) {
-      for (let x = Math.max(0, Math.floor(Math.min(a[0], b[0]) - r)); x <= Math.min(width - 1, Math.ceil(Math.max(a[0], b[0]) + r)); x++) {
-        const t = length ? Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / length)) : 0;
-        if ((x - a[0] - dx * t) ** 2 + (y - a[1] - dy * t) ** 2 <= r * r) rgb[color].copy(pixels, (y * width + x) * 3);
+    const outer = r + 0.5;
+    const inner = Math.max(0, r - 0.5);
+    const [red, green, blue] = rgb[color];
+    for (let y = Math.max(0, Math.floor(Math.min(ay, by) - outer)); y <= Math.min(rasterHeight - 1, Math.ceil(Math.max(ay, by) + outer)); y++) {
+      for (let x = Math.max(0, Math.floor(Math.min(ax, bx) - outer)); x <= Math.min(rasterWidth - 1, Math.ceil(Math.max(ax, bx) + outer)); x++) {
+        const t = length ? Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / length)) : 0;
+        const distance = (x - ax - dx * t) ** 2 + (y - ay - dy * t) ** 2;
+        if (distance >= outer ** 2) continue;
+        const opacity = distance <= inner ** 2 ? 1 : outer - Math.sqrt(distance);
+        const at = (y * rasterWidth + x) * 3;
+        pixels[at] += (red - pixels[at]) * opacity;
+        pixels[at + 1] += (green - pixels[at + 1]) * opacity;
+        pixels[at + 2] += (blue - pixels[at + 2]) * opacity;
       }
     }
   }
   return pixels;
 }
 
+function timestamp(frames) {
+  const ms = Math.round(frames * 1000 / fps);
+  return `00:${String(Math.floor(ms / 1000)).padStart(2, '0')}.${String(ms % 1000).padStart(3, '0')}`;
+}
+
 for (const [id, frames] of Object.entries(poses)) {
-  await writeFile(new URL(`${id}.svg`, folder), poster(scene(id, frames[1])));
-  const process = spawn(input, ['-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', `${width}x${height}`, '-r', '24', '-i', '-', '-c:v', 'libx264', '-vf', 'scale=640:360:flags=lanczos', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `public/assets/${id}.mp4`], { stdio: ['pipe', 'inherit', 'inherit'] });
-  const done = once(process, 'close');
+  const scene = frameScene(id, frames);
+  await writeFile(new URL(`${id}.svg`, folder), poster(scene(frames[1])));
+  const move = frames.length === 2 ? 44 : 32;
+  const hold = 16;
+  const section = move + hold;
+  const captions = cues[id].map((caption, i) => `${timestamp(i * section)} --> ${timestamp((i + 1) * section)} line:91%\n${caption}`).join('\n\n');
+  await writeFile(new URL(`${id}.vtt`, folder), `WEBVTT\n\n${captions}\n`);
+  const encoder = spawn(ffmpeg, [
+    '-hide_banner', '-loglevel', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24',
+    '-s', `${rasterWidth}x${rasterHeight}`, '-r', String(fps), '-i', '-', '-c:v', 'libx264',
+    '-preset', 'fast', '-crf', '18', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', `public/assets/${id}.mp4`
+  ], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const done = once(encoder, 'close');
   for (let segment = 0; segment < frames.length; segment++) {
     const source = frames[segment];
     const destination = frames[(segment + 1) % frames.length];
-    const count = frames.length === 2 ? 48 : 30;
-    for (let frame = 0; frame < count; frame++) {
-      const t = (1 - Math.cos(Math.PI * frame / count)) / 2;
+    for (let frame = 0; frame < move; frame++) {
+      const t = (1 - Math.cos(Math.PI * frame / move)) / 2;
       const pose = source.map(([x, y], i) => [x + (destination[i][0] - x) * t, y + (destination[i][1] - y) * t]);
-      if (!process.stdin.write(raster(scene(id, pose)))) await once(process.stdin, 'drain');
+      if (!encoder.stdin.write(raster(scene(pose)))) await once(encoder.stdin, 'drain');
+    }
+    const endpoint = raster(scene(destination));
+    for (let frame = 0; frame < hold; frame++) {
+      if (!encoder.stdin.write(endpoint)) await once(encoder.stdin, 'drain');
     }
   }
-  process.stdin.end();
+  encoder.stdin.end();
   const [code] = await done;
   if (code !== 0) throw new Error(`Could not encode ${id} (FFmpeg exit ${code})`);
   console.log(`Generated ${id}`);

@@ -141,24 +141,27 @@ function chart(showRange) {
   const values = data.map(item => item[chartMetric]);
   const low = Math.floor(Math.min(...values) - 0.5);
   const high = Math.ceil(Math.max(...values) + 0.5);
-  const w = 620;
-  const h = 174;
-  const left = 40;
-  const right = 601;
-  const top = 10;
-  const bottom = 144;
   const first = Date.parse(data[0].date);
   const last = Date.parse(data.at(-1).date);
-  const points = data.map(item => [first === last ? (left + right) / 2 : left + (Date.parse(item.date) - first) / (last - first) * (right - left), top + (high - item[chartMetric]) / (high - low) * (bottom - top)]);
+  const datePosition = date => first === last ? 50 : (Date.parse(date) - first) / (last - first) * 100;
+  const points = data.map(item => [
+    datePosition(item.date),
+    (high - item[chartMetric]) / (high - low) * 100
+  ]);
   const path = points.map(([x, y]) => `${x},${y}`).join(' ');
-  const labels = [...new Set([0, Math.round((data.length - 1) / 3), Math.round((data.length - 1) * 2 / 3), data.length - 1])];
-  return `<div class="chart-summary"><strong>${number(values.at(-1), 1)} <small>${unit}</small></strong>${data.length > 1 ? `<span class="change">${icon('trend', 15)} ${change > 0 ? '+' : ''}${number(change, 1)} ${unit}</span>` : ''}</div><div class="chart-scroll"><svg class="progress-chart" viewBox="0 0 ${w} ${h}" role="img" aria-label="${chartMetric === 'weight' ? 'Cân nặng' : 'Vòng bụng'}: ${data.map(item => shortDate(item.date) + ' ' + number(item[chartMetric], 1) + ' ' + unit).join(', ')}">
-    <defs><linearGradient id="chart-fill" x2="0" y2="1"><stop stop-color="#d5fa55" stop-opacity=".23"/><stop offset="100%" stop-color="#d5fa55" stop-opacity="0"/></linearGradient></defs>
-    ${[0, 1, 2, 3].map(step => { const y = top + (bottom - top) * step / 3; return `<line x1="${left}" y1="${y}" x2="${right}" y2="${y}" class="chart-grid"/><text x="2" y="${y + 4}">${number(high - (high - low) * step / 3, 1)}</text>`; }).join('')}
-    ${points.length > 1 ? `<polygon points="${left},${bottom} ${path} ${right},${bottom}" fill="url(#chart-fill)"/><polyline points="${path}" class="chart-line"/>` : ''}
-    ${points.map(([x, y], index) => `<circle cx="${x}" cy="${y}" r="${index === points.length - 1 ? 5 : 3.5}" class="chart-point"><title>${shortDate(data[index].date)} · ${number(values[index], 1)} ${unit}</title></circle>`).join('')}
-    ${labels.map(index => `<text x="${points[index][0]}" y="167" text-anchor="${points.length === 1 ? 'middle' : index === 0 ? 'start' : index === points.length - 1 ? 'end' : 'middle'}">${shortDate(data[index].date)}</text>`).join('')}
-    </svg></div>`;
+  const verticalTicks = [0, 1, 2, 3];
+  const days = (last - first) / 86400000;
+  const dates = days > 2 ? [data[0].date, shift(data[0].date, Math.round(days / 2)), data.at(-1).date] : days > 0 ? [data[0].date, data.at(-1).date] : [data[0].date];
+  return `<div class="chart-summary"><strong>${number(values.at(-1), 1)} <small>${unit}</small></strong>${data.length > 1 ? `<span class="change">${icon('trend', 15)} ${change > 0 ? '+' : ''}${number(change, 1)} ${unit}</span>` : ''}</div>
+    <div class="progress-chart" role="img" aria-label="${chartMetric === 'weight' ? 'Cân nặng' : 'Vòng bụng'}: ${data.map(item => shortDate(item.date) + ' ' + number(item[chartMetric], 1) + ' ' + unit).join(', ')}">
+      <div class="chart-values" aria-hidden="true">${verticalTicks.map(step => `<span style="top:${step * 100 / 3}%">${number(high - (high - low) * step / 3, 1)}</span>`).join('')}</div>
+      <div class="chart-plot" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none">
+        <defs><linearGradient id="chart-fill" x2="0" y2="1"><stop stop-color="#d5fa55" stop-opacity=".23"/><stop offset="100%" stop-color="#d5fa55" stop-opacity="0"/></linearGradient></defs>
+        ${verticalTicks.map(step => `<line class="chart-grid" x1="0" y1="${step * 100 / 3}" x2="100" y2="${step * 100 / 3}"/>`).join('')}
+        ${points.length > 1 ? `<polygon points="0,100 ${path} 100,100" fill="url(#chart-fill)"/><polyline points="${path}" class="chart-line"/>` : ''}
+      </svg>${points.map(([x, y], index) => `<span class="chart-point" style="left:${x}%;top:${y}%" title="${shortDate(data[index].date)} · ${number(values[index], 1)} ${unit}"></span>`).join('')}</div>
+      <div class="chart-dates" aria-hidden="true">${dates.map(date => `<span style="left:${datePosition(date)}%">${shortDate(date)}</span>`).join('')}</div>
+    </div>`;
 }
 
 function pageTitle(title, description, actions = '') {
@@ -299,8 +302,97 @@ function openEnergy(kind) {
 
 function openExercise(id) {
   const e = exercises[id];
-  openDialog(e.name, `<video class="exercise-video" controls playsinline loop muted preload="metadata" poster="./assets/${id}.svg" aria-label="Video minh họa ${e.name}"><source src="./assets/${id}.mp4" type="video/mp4">Trình duyệt không hỗ trợ phát video.</video>
-    <p class="body-note">${e.group} · ${e.gear} · Video mô phỏng</p><ol class="tips">${e.tips.map(tip => `<li>${tip}</li>`).join('')}</ol>`);
+  openDialog(e.name, `<div class="exercise-media">
+    <video class="exercise-video" playsinline loop muted preload="metadata" poster="./assets/${id}.svg" aria-label="Video minh họa ${e.name}">
+      <source src="./assets/${id}.mp4?v=2" type="video/mp4">
+      <track src="./assets/${id}.vtt" kind="captions" srclang="vi" label="Tiếng Việt" default>
+      Trình duyệt không hỗ trợ phát video.
+    </video>
+    <p class="exercise-caption">${e.tips[0]}</p>
+    <div class="video-controls">
+      ${button('Phát', 'video-toggle', 'play', 'secondary', 'aria-label="Phát video"')}
+      ${button('Toàn màn hình', 'video-fullscreen', '', 'secondary')}
+      <div class="video-position"><input class="video-seek" type="range" min="0" max="0" step="0.25" value="0" aria-label="Vị trí phát"><span class="video-time" aria-hidden="true"></span></div>
+    </div>
+    </div>
+    <div class="exercise-controls">
+      <p>${e.group} · ${e.gear}</p>
+      <div class="segmented" role="group" aria-label="Tốc độ phát">
+        ${button('Chậm 0,5×', 'video-speed', '', '', 'data-value="0.5" aria-pressed="false"')}
+        ${button('Chuẩn 1×', 'video-speed', '', 'selected', 'data-value="1" aria-pressed="true"')}
+      </div>
+    </div>
+    <ol class="tips">${e.tips.map(tip => `<li>${tip}</li>`).join('')}</ol>`, 'exercise');
+  const video = dialog.querySelector('video');
+  const track = video.textTracks[0];
+  const caption = dialog.querySelector('.exercise-caption');
+  const seek = dialog.querySelector('.video-seek');
+  const time = dialog.querySelector('.video-time');
+  const playback = dialog.querySelector('[data-action="video-toggle"]');
+  const stage = video.closest('.exercise-media');
+  function refreshPosition() {
+    const length = Number.isFinite(video.duration) ? video.duration : 0;
+    seek.max = length;
+    seek.value = video.currentTime;
+    const label = `${clockText(video.currentTime)} / ${clockText(length)}`;
+    time.textContent = label;
+    seek.setAttribute('aria-valuetext', label);
+  }
+  function refreshPlayback() {
+    playback.innerHTML = video.paused ? icon('play', 18) + 'Phát' : 'Tạm dừng';
+    playback.setAttribute('aria-label', video.paused ? 'Phát video' : 'Tạm dừng video');
+  }
+  if (track) {
+    track.mode = 'hidden';
+    track.addEventListener('cuechange', () => {
+      caption.textContent = track.activeCues?.[0]?.text ?? e.tips[0];
+    });
+  }
+  video.addEventListener('loadedmetadata', refreshPosition);
+  video.addEventListener('timeupdate', refreshPosition);
+  video.addEventListener('play', refreshPlayback);
+  video.addEventListener('pause', refreshPlayback);
+  stage.addEventListener('fullscreenchange', () => setVideoExpanded(stage));
+  video.addEventListener('webkitendfullscreen', () => {
+    video.controls = false;
+    if (track) track.mode = 'hidden';
+  });
+  seek.addEventListener('input', () => { video.currentTime = Number(seek.value); });
+  refreshPosition();
+}
+
+function setVideoExpanded(stage, expanded = false) {
+  stage.classList.toggle('expanded', expanded);
+  const active = expanded || document.fullscreenElement === stage;
+  stage.querySelector('[data-action="video-fullscreen"]').textContent = active ? 'Thoát toàn màn hình' : 'Toàn màn hình';
+}
+
+async function toggleVideoFullscreen() {
+  const stage = dialog.querySelector('.exercise-media');
+  const video = stage.querySelector('video');
+  if (document.fullscreenElement === stage) {
+    await document.exitFullscreen().catch(() => {});
+    return;
+  }
+  if (stage.classList.contains('expanded')) {
+    setVideoExpanded(stage);
+    return;
+  }
+  if (document.fullscreenEnabled && stage.requestFullscreen) {
+    await stage.requestFullscreen().catch(() => {});
+    if (document.fullscreenElement === stage) return;
+  }
+  if (video.webkitSupportsFullscreen && video.webkitEnterFullscreen) {
+    video.controls = true;
+    if (video.textTracks[0]) video.textTracks[0].mode = 'showing';
+    video.webkitEnterFullscreen();
+    return;
+  }
+  setVideoExpanded(stage, true);
+}
+
+function clockText(seconds) {
+  return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`;
 }
 
 const phaseNames = { warmup: 'Khởi động', work: 'Đang tập', rest: 'Nghỉ giữa hiệp' };
@@ -340,7 +432,7 @@ function tick() {
   const ms = remainingTime();
   const seconds = Math.ceil(ms / 1000);
   const value = document.querySelector('#timer-value');
-  if (value) value.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  if (value) value.textContent = clockText(seconds);
   if (ms === 0 && session.deadline) advance(true);
 }
 
@@ -409,6 +501,22 @@ const actions = {
     commit('Đã xóa mục nhật ký.');
   },
   exercise: target => openExercise(target.dataset.value),
+  'video-toggle': () => {
+    const video = dialog.querySelector('video');
+    const caption = dialog.querySelector('.exercise-caption');
+    if (video.paused) video.play().catch(() => {
+      caption.textContent = 'Không phát được video. Bạn có thể xem các bước hướng dẫn bên dưới.';
+    });
+    else video.pause();
+  },
+  'video-fullscreen': toggleVideoFullscreen,
+  'video-speed': target => {
+    dialog.querySelector('video').playbackRate = Number(target.dataset.value);
+    for (const control of dialog.querySelectorAll('[data-action="video-speed"]')) {
+      control.classList.toggle('selected', control === target);
+      control.setAttribute('aria-pressed', String(control === target));
+    }
+  },
   'start-workout': startWorkout,
   'toggle-timer': () => {
     if (session.deadline) pauseTimer();
@@ -507,6 +615,16 @@ document.addEventListener('submit', event => {
   commit(message);
 });
 
-dialog.addEventListener('close', pauseTimer);
+dialog.addEventListener('close', () => {
+  if (dialog.dataset.kind === 'exercise') dialog.querySelector('video')?.pause();
+  pauseTimer();
+});
+dialog.addEventListener('cancel', event => {
+  const expanded = dialog.querySelector('.exercise-media.expanded');
+  if (expanded) {
+    event.preventDefault();
+    setVideoExpanded(expanded);
+  }
+});
 window.addEventListener('hashchange', () => { render(); main.focus({ preventScroll: true }); window.scrollTo(0, 0); });
 render();
