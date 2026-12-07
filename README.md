@@ -20,4 +20,4 @@ Workflow `.github/workflows/pages.yml` kiểm thử và triển khai thư mục 
 
 - BMI theo [phân loại người trưởng thành của CDC](https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html). BMR dùng công thức [Mifflin–St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/). TDEE dùng BMR nhân hệ số vận động.
 - Mục tiêu nạp dùng mức duy trì hoặc mức thâm hụt vừa phải tùy hồ sơ và cân nặng mục tiêu. Năng lượng từ nhật ký vận động hiển thị riêng. Các giá trị là ước tính.
-- Giáo án chọn bài và nhịp tập theo mục tiêu cân nặng, trình độ và nơi tập. Thứ Ba dành cho bóng đá, các buổi tập vào thứ Hai hoặc thứ Tư được giảm tải. Các buổi còn lại có thể điều chỉnh tiếp theo cảm nhận buổi tập và xu hướng cân nặng. Clip và hình động tác là mô phỏng kèm chỉ dẫn tiếng Việt.
+- Giáo án chọn bài và nhịp tập theo mục tiêu cân nặng, trình độ và nơi tập. Mức vận động thường ngày điều chỉnh thời gian tập và nghỉ trong mỗi hiệp. Thứ Ba dành cho bóng đá, các buổi tập vào thứ Hai hoặc thứ Tư được giảm tải. Các buổi còn lại có thể điều chỉnh tiếp theo cảm nhận buổi tập và xu hướng cân nặng. Clip và hình động tác là mô phỏng kèm chỉ dẫn tiếng Việt.

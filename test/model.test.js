@@ -87,6 +87,28 @@ test('Tuesday is reserved for football and nearby workouts are light', () => {
   }
 });
 
+test('Changing daily activity changes both workout timing and timer phases', () => {
+  const state = { ...personalState(), profile: { ...profile, level: 0, adapt: false } };
+  for (const mode of ['home', 'gym']) {
+    for (const scheduledDay of [date, thursday]) {
+      const variants = Array.from({ length: 5 }, (_, activity) => {
+        state.profile.activity = activity;
+        const workout = plan(state, scheduledDay, mode);
+        const phases = timeline(workout);
+        assert.equal(phases.find(phase => phase.kind === 'work').seconds, workout.exerciseSeconds);
+        assert.equal(phases.find(phase => phase.kind === 'rest').seconds, workout.rest);
+        assert.equal(phases.reduce((sum, phase) => sum + phase.seconds, 0), workout.duration);
+        return workout;
+      });
+      for (let i = 1; i < variants.length; i++) {
+        assert.ok(variants[i].exerciseSeconds > variants[i - 1].exerciseSeconds);
+        assert.ok(variants[i].rest < variants[i - 1].rest);
+        assert.equal(variants[i].level, variants[i - 1].level);
+      }
+    }
+  }
+});
+
 test('Adaptation uses distinct workout days, responds to effort and reduces load after rapid weight loss', () => {
   const state = { ...personalState(), profile: { ...profile } };
   state.sessions = [1, 3, 5].map(offset => ({ date: shift(thursday, -offset), effort: 'easy' }));

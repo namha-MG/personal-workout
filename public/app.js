@@ -193,7 +193,7 @@ function workoutPage() {
     ${w.active ? `<div class="tags"><span>${icon('clock', 16)} ${Math.ceil(w.duration / 60)} phút</span><span>${w.rounds} vòng</span><span>${w.exerciseSeconds} giây tập / ${w.rest} giây nghỉ</span></div>` : `<p class="body-note">Có thể đi bộ nhẹ hoặc nghỉ hoàn toàn. ${workoutDate === today ? 'Bạn cũng có thể mở buổi tập bổ sung nếu đã hồi phục.' : ''}</p>${workoutDate === today ? button(session ? 'Tiếp tục buổi tập' : 'Tập buổi bổ sung', 'start-workout', 'play', 'secondary') : ''}`}
     ${done.length ? `<p class="body-note">${done.length} buổi đã ghi · ${number(done.reduce((sum, item) => sum + item.kcal, 0))} kcal ước tính.</p>` : ''}
     <h3 class="subhead">${w.active ? 'Động tác trong buổi' : 'Động tác tham khảo'}</h3><div class="exercise-list">${rendered.ids.map(id => exerciseCard(id, rendered)).join('')}</div></section>
-    <aside class="panel">${panelHeader('Cường độ tập', w.light ? 'Buổi nhẹ' : levelLabels[w.level])}<div class="tags"><span>${icon('target', 16)} ${w.goal}</span><span>${icon('zap', 16)} ${p.adapt ? 'Tự động điều chỉnh' : 'Điều chỉnh thủ công'}</span></div><p class="body-note">${w.light ? 'Giảm số vòng và kéo dài thời gian nghỉ vì buổi này sát ngày đá bóng.' : w.note + (w.capped ? ' Giáo án ưu tiên mức khởi đầu dựa trên BMI hiện tại.' : '')}</p><p class="body-note">Khởi động 5 phút. Chọn biên độ thoải mái và dừng nếu thấy đau hoặc chóng mặt.</p>${link('Chỉnh hồ sơ', 'ho-so', 'user', 'secondary')}</aside></div>`;
+    <aside class="panel">${panelHeader('Cường độ tập', w.light ? 'Buổi nhẹ' : levelLabels[w.level])}<div class="tags"><span>${icon('target', 16)} ${w.goal}</span><span>${icon('zap', 16)} ${activityLabels[p.activity]}</span></div><p class="body-note">Giáo án dùng mức vận động thường ngày trong hồ sơ để tính thời gian tập và nghỉ.</p><p class="body-note">${w.light ? 'Giảm số vòng và kéo dài thời gian nghỉ vì buổi này sát ngày đá bóng.' : w.note + (w.capped ? ' Giáo án ưu tiên mức khởi đầu dựa trên BMI hiện tại.' : '')}</p><p class="body-note">Khởi động 5 phút. Chọn biên độ thoải mái và dừng nếu thấy đau hoặc chóng mặt.</p>${link('Chỉnh hồ sơ', 'ho-so', 'user', 'secondary')}</aside></div>`;
 }
 
 function exerciseCard(id, w) {
@@ -255,8 +255,8 @@ function profilePage() {
     ${field('Số buổi tập mỗi tuần', select('days', { 2: '2 buổi', 3: '3 buổi', 4: '4 buổi' }, p?.days ?? 3))}
     ${field('Nơi tập', select('mode', locationLabels, p?.mode ?? 'home'))}</div>
     <label class="check-field"><input type="checkbox" name="adapt" ${p?.adapt !== false ? 'checked' : ''}> Tự động điều chỉnh cường độ tập</label>
-    <p class="body-note">BMI dùng ngưỡng người trưởng thành của CDC. BMR dùng công thức Mifflin–St Jeor. TDEE là BMR nhân hệ số vận động.</p>
-    <button class="button primary" type="submit">${icon('check', 18)} Lưu hồ sơ</button></form></section>
+    <p class="body-note">Mức vận động dùng để tính TDEE và thời gian tập, nghỉ trong giáo án. BMI dùng ngưỡng người trưởng thành của CDC. BMR dùng công thức Mifflin–St Jeor.</p>
+    <div class="row-actions"><button class="button primary" type="submit">${icon('check', 18)} Lưu hồ sơ</button>${p ? link('Xem giáo án', 'tap-luyen', 'gym', 'secondary') : ''}</div></form></section>
     <section class="panel">${panelHeader('Mục tiêu cân nặng', m ? 'Cân nặng hiện tại ' + number(m.weight, 1) + ' kg' : 'Lưu hồ sơ trước khi đặt mục tiêu.')}
     ${m ? `<form data-form="goal"><div class="form-grid single">
       ${field('Cân nặng mục tiêu (kg)', input('weight', 'number', goal?.weight, 'required min="30" max="350" step="0.1"'))}

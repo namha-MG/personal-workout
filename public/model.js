@@ -1,5 +1,12 @@
 export const activityFactors = [1.2, 1.375, 1.55, 1.725, 1.9];
 export const activityLabels = ['Ít vận động', 'Vận động nhẹ', 'Vận động vừa', 'Vận động nhiều', 'Vận động rất nhiều'];
+const activityTiming = [
+  { work: -4, rest: 10 },
+  { work: -2, rest: 5 },
+  { work: 0, rest: 0 },
+  { work: 2, rest: -5 },
+  { work: 4, rest: -10 }
+];
 export const levelLabels = ['Mới bắt đầu', 'Đã tập đều', 'Có kinh nghiệm'];
 export const locationLabels = { home: 'Tại nhà', gym: 'Phòng gym' };
 export const number = (value, digits = 0) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
@@ -57,7 +64,7 @@ export function totals(state, date) {
 
 export function adjustment(state, date) {
   const p = state.profile;
-  if (!p || !p.adapt) return { delta: 0, note: 'Điều chỉnh tự động đang tắt.' };
+  if (!p || !p.adapt) return { delta: 0, note: 'Điều chỉnh theo nhật ký tập đang tắt.' };
   const history = state.sessions.filter(item => item.date < date).slice().sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
   const recent = history.filter(item => item.date >= shift(date, -21)).slice(0, 3);
   if (recent.some((item, index) => index < 2 && item.effort === 'hard')) {
@@ -75,7 +82,7 @@ export function adjustment(state, date) {
   if (new Set(recent.map(item => item.date)).size === 3 && recent.every(item => item.effort === 'easy')) {
     return { delta: 1, note: 'Tăng nhẹ sau ba ngày tập gần đây đều được đánh giá là dễ.' };
   }
-  return { delta: 0, note: 'Giữ cường độ hiện tại dựa trên các buổi đã ghi.' };
+  return { delta: 0, note: 'Nhật ký tập chưa yêu cầu tăng hoặc giảm thêm cường độ.' };
 }
 
 export const footballDay = 2;
@@ -131,8 +138,9 @@ export function plan(state, date, mode, override = false) {
   const active = order !== -1 || override;
   const type = (order === -1 ? index : order) % program[mode].length;
   const ids = light ? ['march', 'bird', 'bridge'] : program[mode][type];
-  const exerciseSeconds = light ? 20 : program.exercise[level];
-  const rest = light ? 75 : program.rest[level];
+  const timing = activityTiming[p.activity];
+  const exerciseSeconds = (light ? 20 : program.exercise[level]) + timing.work;
+  const rest = Math.max(30, (light ? 75 : program.rest[level]) + timing.rest);
   const rounds = light ? 1 : [2, 3, 3][level];
   const workMet = light ? 3 : 4;
   const work = ids.length * rounds * exerciseSeconds;
