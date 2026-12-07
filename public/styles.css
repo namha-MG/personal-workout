@@ -140,6 +140,8 @@ main:focus { outline: none; }
 .tags { margin: 9px 0; }
 .tags > span { display: inline-flex; align-items: center; gap: 5px; color: #c8cbd7; background: #242834; border: 1px solid #363a49; padding: 3px 8px; border-radius: 6px; font-size: .83rem; }
 .subhead { font-size: 1rem; margin: 15px 0 7px; }
+.workout-challenge { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-bottom: 9px; }
+.workout-challenge > strong { font-size: .9rem; }
 .exercise-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .exercise-card { text-align: left; display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; width: 100%; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); color: var(--text); padding: 6px; }
 .exercise-card:hover { border-color: #7e9250; }

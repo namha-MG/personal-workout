@@ -40,27 +40,26 @@ test('Workout schedule and timer agree in both locations', () => {
     assert.equal(workout.active, true);
     const phases = timeline(workout);
     assert.equal(phases[0].kind, 'warmup');
-    assert.equal(phases.at(-1).kind, 'work');
-    assert.equal(phases.filter(phase => phase.kind === 'work').length, workout.rounds * workout.ids.length);
+    assert.equal(phases.at(-1).kind, 'cardio');
+    assert.equal(phases.filter(phase => phase.kind === 'work').length, workout.rounds * workout.stations.length);
     assert.equal(phases.reduce((seconds, phase) => seconds + phase.seconds, 0), workout.duration);
   }
-  assert.notDeepEqual(plan(state, thursday, 'home').ids, plan(state, thursday, 'gym').ids);
+  assert.notDeepEqual(plan(state, thursday, 'home').stations, plan(state, thursday, 'gym').stations);
   assert.equal(plan(state, shift(date, 1), 'home').active, false);
 });
 
-test('A weight goal changes the exercise mix and timing in both locations', () => {
+test('Weight loss adds cardio while weight gain prioritizes longer strength rest', () => {
   const state = { ...personalState(), profile: { ...profile } };
   for (const mode of ['home', 'gym']) {
     state.goal = { weight: 73, start: 80 };
     const loss = plan(state, thursday, mode);
     assert.equal(loss.goal, 'Giảm cân');
-    assert.ok(loss.ids.includes('march'));
+    assert.equal(timeline(loss).at(-1).id, 'march');
     state.goal = { weight: 86, start: 80 };
     const gain = plan(state, thursday, mode);
     assert.equal(gain.goal, 'Tăng cân');
-    assert.ok(!gain.ids.includes('march'));
+    assert.equal(timeline(gain).at(-1).kind, 'work');
     assert.ok(gain.rest > loss.rest);
-    assert.ok(gain.exerciseSeconds < loss.exerciseSeconds);
   }
   state.measurements.push({ date: thursday, weight: 87 });
   assert.equal(plan(state, thursday, 'gym').goal, 'Duy trì thể lực');
@@ -95,13 +94,13 @@ test('Changing daily activity changes both workout timing and timer phases', () 
         state.profile.activity = activity;
         const workout = plan(state, scheduledDay, mode);
         const phases = timeline(workout);
-        assert.equal(phases.find(phase => phase.kind === 'work').seconds, workout.exerciseSeconds);
+        assert.equal(phases.find(phase => phase.kind === 'work').seconds, workout.stations[0].seconds);
         assert.equal(phases.find(phase => phase.kind === 'rest').seconds, workout.rest);
         assert.equal(phases.reduce((sum, phase) => sum + phase.seconds, 0), workout.duration);
         return workout;
       });
       for (let i = 1; i < variants.length; i++) {
-        assert.ok(variants[i].exerciseSeconds > variants[i - 1].exerciseSeconds);
+        assert.ok(variants[i].stations[0].seconds > variants[i - 1].stations[0].seconds);
         assert.ok(variants[i].rest < variants[i - 1].rest);
         assert.equal(variants[i].level, variants[i - 1].level);
       }
@@ -109,15 +108,44 @@ test('Changing daily activity changes both workout timing and timer phases', () 
   }
 });
 
+test('Higher challenge adds a full set, longer conditioning and respects recovery limits', () => {
+  const state = { ...personalState(), profile: { ...profile, level: 0 }, goal: { weight: 73, start: 80 } };
+  for (const mode of ['home', 'gym']) {
+    state.profile.challenge = 'standard';
+    const standard = plan(state, thursday, mode);
+    assert.equal(standard.rounds, 2);
+    assert.equal(standard.stations.find(station => !station.perSide).reps, 8);
+    state.profile.challenge = 'higher';
+    const higher = plan(state, thursday, mode);
+    assert.equal(higher.rounds, 3);
+    assert.equal(higher.cardioMinutes, standard.cardioMinutes + 2);
+    assert.ok(higher.duration - standard.duration >= 5 * 60);
+    assert.equal(timeline(higher).filter(phase => phase.kind === 'work').length - timeline(standard).filter(phase => phase.kind === 'work').length, higher.stations.length);
+    const light = plan(state, date, mode);
+    assert.equal(light.rounds, 2);
+    assert.equal(light.light, true);
+    assert.equal(light.cardioMinutes, 0);
+    assert.deepEqual(light.stations.map(item => item.id), ['march', 'bird', 'bridge']);
+    assert.equal(plan(state, shift(date, 1), mode, true).active, false);
+  }
+  state.sessions = [{ date: shift(thursday, -5), effort: 'hard' }];
+  assert.equal(plan(state, thursday, 'gym').rounds, 1);
+  state.sessions = [];
+  state.profile.weight = 120;
+  assert.equal(plan(state, thursday, 'gym').rounds, 2);
+});
+
 test('Adaptation uses distinct workout days, responds to effort and reduces load after rapid weight loss', () => {
   const state = { ...personalState(), profile: { ...profile } };
-  state.sessions = [1, 3, 5].map(offset => ({ date: shift(thursday, -offset), effort: 'easy' }));
+  state.sessions = [5, 7, 12].map(offset => ({ date: shift(thursday, -offset), effort: 'easy' }));
   assert.equal(adjustment(state, thursday).delta, 1);
   assert.equal(plan(state, thursday, 'home').level, 2);
   state.sessions[1].effort = 'hard';
   assert.equal(adjustment(state, thursday).delta, -1);
   assert.equal(plan(state, thursday, 'home').level, 0);
-  state.sessions = Array.from({ length: 3 }, () => ({ date: shift(thursday, -1), effort: 'easy' }));
+  state.sessions = Array.from({ length: 3 }, () => ({ date: shift(thursday, -5), effort: 'easy' }));
+  assert.equal(adjustment(state, thursday).delta, 0);
+  state.sessions = [1, 3, 5].map(offset => ({ date: shift(thursday, -offset), effort: 'easy' }));
   assert.equal(adjustment(state, thursday).delta, 0);
   state.measurements = [{ date: shift(thursday, -10), weight: 82 }, { date: shift(thursday, -2), weight: 80 }];
   assert.equal(adjustment(state, thursday).delta, -1);
