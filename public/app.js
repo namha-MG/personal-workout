@@ -1,4 +1,4 @@
-import { activityLabels, bmiLabel, clamp, day, dayIndex, demoState, footballDay, levelLabels, locationLabels, mealLabels, measurements, menu, metrics, number, personalState, plan, shift, timeline, totals } from './model.js';
+import { activityLabels, bmiLabel, clamp, day, dayIndex, demoState, footballDay, levelLabels, locationLabels, mealLabels, measurements, menu, metrics, number, personalState, phaseCalories, plan, shift, timeline, totals, workoutCalories } from './model.js';
 import { exercises } from './exercises.js';
 
 const icons = {
@@ -237,7 +237,21 @@ function energyLog(t) {
     ...t.activities.map(item => ({ ...item, detail: 'Vận động đã ghi', group: 'activities', sign: '−' })),
     ...t.sessions.map(item => ({ ...item, detail: 'Buổi tập đã hoàn thành', group: 'sessions', sign: '−' }))
   ];
-  return entries.length ? `<ul class="log-list">${entries.map(item => `<li><div><strong>${safe(item.name)}</strong><small>${item.detail}</small></div><span>${item.sign}${number(item.kcal)} kcal</span>${item.group !== 'sessions' ? button('', 'remove-entry', 'trash', 'icon-button', `data-value="${safe(item.id)}" data-group="${item.group}" aria-label="Xóa ${safe(item.name)}"`) : ''}</li>`).join('')}</ul>` : empty('food', 'Nhật ký còn trống', 'Ghi món ăn hoặc hoạt động để theo dõi năng lượng.');
+  return entries.length ? `<ul class="log-list">${entries.map(item => `<li><div><strong>${safe(item.name)}</strong><small>${item.detail}</small>
+    ${item.movements?.length ? `<details class="movement-details"><summary>Calo theo bài</summary>${calorieBreakdown(item)}</details>` : ''}</div><span>${item.sign}${number(item.kcal)} kcal</span>${item.group !== 'sessions' ? button('', 'remove-entry', 'trash', 'icon-button', `data-value="${safe(item.id)}" data-group="${item.group}" aria-label="Xóa ${safe(item.name)}"`) : ''}</li>`).join('')}</ul>` : empty('food', 'Nhật ký còn trống', 'Ghi món ăn hoặc hoạt động để theo dõi năng lượng.');
+}
+
+function burnText(kcal) {
+  return (kcal > 0 && kcal < 0.1 ? '&lt;0,1' : number(kcal, 1)) + ' kcal';
+}
+
+function calorieBreakdown({ movements, preparationKcal }) {
+  const rows = movements.map(item => {
+    const label = safe(exercises[item.id]?.name ?? item.id) + (item.kind === 'cardio' ? ' · Tim mạch' : '');
+    return `<div><dt>${label} <small>${clockText(Math.round(item.seconds))}</small></dt><dd>${burnText(item.kcal)}</dd></div>`;
+  });
+  if (preparationKcal > 0) rows.push(`<div><dt>Khởi động và nghỉ</dt><dd>${burnText(preparationKcal)}</dd></div>`);
+  return rows.length ? `<dl class="calorie-breakdown">${rows.join('')}</dl>` : '';
 }
 
 function progressPage() {
@@ -414,7 +428,10 @@ function startWorkout() {
     const w = plan(state, date, state.profile.mode, true);
     if (!w.active) return notice('Thứ Ba dành cho bóng đá.');
     const phases = timeline(w);
-    session = { date, workout: w, phases, index: 0, remaining: phases[0].seconds * 1000, deadline: null };
+    session = {
+      date, workout: w, phases, weight: metrics(state, date).weight, elapsed: [],
+      index: 0, remaining: phases[0].seconds * 1000, deadline: null
+    };
   }
   if (session.index >= session.phases.length) return completeWorkout();
   renderTimer();
@@ -423,6 +440,8 @@ function startWorkout() {
 function renderTimer() {
   const phase = session.phases[session.index];
   const next = session.phases[session.index + 1];
+  const previous = session.phases[session.index - 1];
+  const previousSeconds = session.elapsed[session.index - 1] ?? 0;
   const e = exercises[phase.id];
   openDialog(session.workout.name, `<div class="timer">
     <img src="./assets/${phase.id}.svg" alt="">
@@ -430,9 +449,15 @@ function renderTimer() {
     <h3>${phase.kind === 'rest' && next ? 'Tiếp theo: ' + exercises[next.id].name : e.name}</h3>
     ${phase.reps ? `<p class="timer-phase">${repTarget(phase)} · Tập có kiểm soát</p>` : ''}
     <div class="timer-value" id="timer-value" role="timer"></div>
-    <div class="row-actions">${button(session.deadline ? 'Tạm dừng' : 'Bắt đầu đếm', 'toggle-timer', session.deadline ? 'clock' : 'play', 'primary')}${button('Qua bước', 'skip-phase', '', 'secondary')}</div>
+    ${phaseBurn(previous, previousSeconds)}
+    <div class="row-actions">${button(session.deadline ? 'Tạm dừng' : 'Bắt đầu đếm', 'toggle-timer', session.deadline ? 'clock' : 'play', 'primary')}${button(phase.kind === 'work' ? 'Kết thúc hiệp' : 'Qua bước', 'skip-phase', '', 'secondary')}</div>
     <div class="row-actions">${button('Kết thúc buổi tập', 'finish-early', 'check', 'text-button')}${button('Hủy buổi tập', 'discard-session', '', 'text-button')}</div></div>`, 'timer');
   tick();
+}
+
+function phaseBurn(phase, seconds) {
+  if (phase?.kind !== 'work' || seconds <= 0) return '';
+  return `<div class="timer-burn" role="status"><span>${exercises[phase.id].name} · Hiệp ${phase.round}</span><strong>${burnText(phaseCalories(phase, seconds, session.weight))} <small>ước tính</small></strong></div>`;
 }
 
 function remainingTime() {
@@ -458,8 +483,7 @@ function pauseTimer() {
 
 function advance(automatic = false) {
   const phase = session.phases[session.index];
-  const elapsed = phase.seconds - remainingTime() / 1000;
-  session.energySeconds = (session.energySeconds ?? 0) + elapsed * phase.met;
+  session.elapsed[session.index] = clamp(phase.seconds - remainingTime() / 1000, 0, phase.seconds);
   pauseTimer();
   session.index++;
   if (session.index >= session.phases.length) return completeWorkout();
@@ -471,19 +495,28 @@ function advance(automatic = false) {
   renderTimer();
 }
 
+function sessionCalories() {
+  const elapsed = session.elapsed.slice();
+  const phase = session.phases[session.index];
+  if (phase) elapsed[session.index] = clamp(phase.seconds - session.remaining / 1000, 0, phase.seconds);
+  return workoutCalories(session.phases, elapsed, session.weight);
+}
+
 function completeWorkout() {
   pauseTimer();
-  const phase = session.phases[session.index];
-  const partial = phase ? (phase.seconds - session.remaining / 1000) * phase.met : 0;
-  const energySeconds = (session.energySeconds ?? 0) + partial;
-  if (energySeconds < 2) {
-    if (phase) renderTimer();
+  const energy = sessionCalories();
+  if (!energy.movements.length && energy.preparationKcal === 0) {
+    if (session.phases[session.index]) renderTimer();
     else { session = null; dialog.close(); render(); }
     notice('Bắt đầu đếm thời gian tập trước khi lưu buổi.');
     return;
   }
-  const kcal = Math.round(energySeconds / 3600 * metrics(state, session.date).weight);
-  openDialog('Kết thúc buổi tập', `<form data-form="finish" data-kcal="${kcal}"><p class="body-note">${number(kcal)} kcal tiêu hao ước tính từ thời gian đã tập.</p>
+  const phase = session.phases[session.index];
+  const lastBurn = phase
+    ? phaseBurn(phase, phase.seconds - session.remaining / 1000)
+    : phaseBurn(session.phases.at(-1), session.elapsed.at(-1));
+  openDialog('Kết thúc buổi tập', `<form data-form="finish">${lastBurn}<p class="body-note">${energy.kcal ? number(energy.kcal) : '&lt;1'} kcal tiêu hao ước tính cho cả buổi.</p>
+    ${calorieBreakdown(energy)}
     ${field('Bạn thấy buổi tập thế nào?', select('effort', { easy: 'Dễ', ok: 'Vừa sức', hard: 'Quá sức' }, 'ok'))}
     <p class="body-note">Cảm nhận này được dùng để điều chỉnh những buổi sau.</p><button class="button primary" type="submit">${icon('check', 18)} Lưu buổi tập</button></form>`, 'finish');
 }
@@ -624,8 +657,10 @@ document.addEventListener('submit', event => {
     message = 'Đã lưu nhật ký năng lượng.';
   } else if (type === 'finish') {
     if (!session) return;
-    const kcal = Number(form.dataset.kcal);
-    state.sessions.push({ id: uid(), date: session.date, name: session.workout.name, effort: value('effort'), kcal, light: session.workout.light, created: Date.now() });
+    state.sessions.push({
+      id: uid(), date: session.date, name: session.workout.name, effort: value('effort'),
+      ...sessionCalories(), light: session.workout.light, created: Date.now()
+    });
     session = null;
     message = 'Đã lưu buổi tập.';
   }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { adjustment, bmiLabel, day, demoState, footballDay, menu, metrics, personalState, plan, shift, timeline, totals } from '../public/model.js';
+import { adjustment, bmiLabel, day, demoState, footballDay, menu, metrics, personalState, phaseCalories, plan, shift, timeline, totals, workoutCalories } from '../public/model.js';
 
 const date = '2026-12-07';
 const thursday = shift(date, 3);
@@ -162,4 +162,26 @@ test('Date keys sort predictably and logs keep intake and burn independent', () 
   assert.equal(tally.intake, 1180);
   assert.equal(tally.burn, 100);
   assert.equal(totals(personalState(), date).intake, 0);
+});
+
+test('Exercise calories use tracked time, group repeated sets and count rest only in the session total', () => {
+  const phases = [
+    { kind: 'warmup', id: 'march', met: 2, seconds: 300 },
+    { kind: 'work', id: 'squat', met: 4, seconds: 60 },
+    { kind: 'rest', id: 'squat', met: 2, seconds: 60 },
+    { kind: 'work', id: 'pushup', met: 4, seconds: 60 },
+    { kind: 'work', id: 'squat', met: 4, seconds: 60 },
+    { kind: 'cardio', id: 'march', met: 4, seconds: 180 }
+  ];
+  const effort = workoutCalories(phases, [120, 60, 30, 0, 30, 90], 100);
+  assert.equal(effort.kcal, 28);
+  assert.deepEqual(effort.movements, [
+    { kind: 'work', id: 'squat', seconds: 90, kcal: 10 },
+    { kind: 'cardio', id: 'march', seconds: 90, kcal: 10 }
+  ]);
+  assert.ok(Math.abs(effort.preparationKcal - 25 / 3) < 0.001);
+  assert.equal(phaseCalories(phases[1], -1, 100), 0);
+  assert.equal(phaseCalories(phases[1], 70, 100), phaseCalories(phases[1], 60, 100));
+  const state = { ...personalState(), sessions: [{ date, kcal: 12 }, { date, ...effort }] };
+  assert.equal(totals(state, date).burn, 40);
 });

@@ -160,7 +160,7 @@ export function plan(state, date, mode, override = false) {
   };
   const phases = timeline({ ...workout, active: true });
   const duration = phases.reduce((total, phase) => total + phase.seconds, 0);
-  const kcal = Math.round(phases.reduce((total, phase) => total + phase.seconds * phase.met, 0) * baseline.weight / 3600);
+  const kcal = Math.round(phases.reduce((total, phase) => total + phaseCalories(phase, phase.seconds, baseline.weight), 0));
   return { ...workout, duration, kcal };
 }
 
@@ -179,6 +179,32 @@ export function timeline(workout) {
     phases.push({ kind: 'cardio', seconds: workout.cardioMinutes * 60, id: 'march', met: 4 });
   }
   return phases;
+}
+
+export function phaseCalories(phase, seconds, weight) {
+  return phase.met * clamp(seconds, 0, phase.seconds) * weight / 3600;
+}
+
+export function workoutCalories(phases, elapsed, weight) {
+  const movements = new Map();
+  let preparationKcal = 0;
+  let total = 0;
+  for (const [index, phase] of phases.entries()) {
+    const seconds = clamp(elapsed[index] ?? 0, 0, phase.seconds);
+    if (seconds === 0) continue;
+    const kcal = phaseCalories(phase, seconds, weight);
+    total += kcal;
+    if (phase.kind === 'warmup' || phase.kind === 'rest') {
+      preparationKcal += kcal;
+      continue;
+    }
+    const key = phase.kind + ':' + phase.id;
+    const entry = movements.get(key) ?? { id: phase.id, kind: phase.kind, seconds: 0, kcal: 0 };
+    entry.seconds += seconds;
+    entry.kcal += kcal;
+    movements.set(key, entry);
+  }
+  return { kcal: Math.round(total), preparationKcal, movements: [...movements.values()] };
 }
 
 const menus = [

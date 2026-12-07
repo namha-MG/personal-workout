@@ -163,6 +163,13 @@ main:focus { outline: none; }
 .log-list li > div > * { display: block; }
 .log-list small { color: var(--subtle); }
 .log-list li > span { white-space: nowrap; }
+.movement-details { margin-top: 4px; font-size: .88rem; }
+.movement-details summary { cursor: pointer; color: var(--green); }
+.calorie-breakdown { margin: 5px 0 13px; color: var(--text); font-size: .88rem; }
+.calorie-breakdown > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px solid var(--line); }
+.calorie-breakdown dt { min-width: 0; overflow-wrap: anywhere; }
+.calorie-breakdown dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.calorie-breakdown small { color: var(--subtle); margin-inline-start: 4px; white-space: nowrap; }
 .range-row { margin-bottom: 10px; }
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
@@ -208,6 +215,9 @@ dialog[data-kind="exercise"] { width: min(900px, calc(100% - 20px)); padding: cl
 .timer img { width: min(270px, 100%); aspect-ratio: 16/9; border-radius: 11px; }
 .timer .row-actions { justify-content: center; margin-top: 7px; }
 .timer-phase { color: var(--subtle); }
+.timer-burn { display: flex; justify-content: center; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; margin: 9px 0; padding: 8px; border-radius: 8px; background: var(--raised); font-size: .88rem; }
+.timer-burn strong { color: var(--green); }
+.timer-burn small { color: var(--subtle); font-weight: 400; }
 .timer-value { font-size: 3rem; line-height: 1.15; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -.045em; color: var(--green); }
 .toast { position: fixed; bottom: 18px; right: 17px; z-index: 5; max-width: min(360px, calc(100% - 34px)); padding: 10px 13px; border-radius: 9px; background: #2d3827; border: 1px solid #5c7440; color: var(--text); opacity: 0; pointer-events: none; transform: translateY(7px); transition: opacity .18s, transform .18s; }
 .toast.shown { opacity: 1; transform: translateY(0); }
