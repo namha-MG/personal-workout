@@ -21,9 +21,19 @@ const press = [[94,144],[114,144],[157,146],[116,117],[118,87],[187,113],[209,15
 const pressDown = [[94,144],[114,144],[157,146],[132,150],[133,123],[187,113],[209,155],[102,150],[102,125],[183,108],[203,155]];
 const marchA = [[155,42],[154,61],[151,103],[161,84],[179,71],[183,111],[178,139],[142,78],[133,94],[145,130],[142,156]];
 const marchB = [[155,42],[154,61],[151,103],[144,81],[136,96],[153,131],[150,156],[161,83],[180,72],[180,108],[174,134]];
+const chairSeated = [[151,75],[148,94],[130,118],[167,98],[184,92],[164,122],[162,156],[160,98],[178,94],[157,120],[154,156]];
+const chairStanding = [[162,42],[161,61],[158,103],[178,68],[194,67],[161,130],[162,156],[173,72],[190,73],[154,130],[154,156]];
+const calfStanding = [[153,42],[154,61],[152,102],[173,87],[197,100],[151,128],[150,156],[171,84],[195,97],[144,128],[143,156]];
+const calfRaised = [[154,35],[155,54],[153,95],[176,84],[197,100],[153,121],[153,147],[172,81],[195,97],[146,121],[146,147]];
+const strideA = [[155,44],[153,62],[151,103],[143,83],[130,97],[169,128],[181,156],[169,82],[184,83],[135,131],[124,155]];
+const strideB = [[155,44],[153,62],[151,103],[170,81],[183,85],[138,129],[126,155],[140,82],[131,96],[167,126],[179,156]];
+const strideMidA = [[155,40],[153,59],[150,100],[150,80],[159,94],[149,128],[148,156],[153,79],[159,87],[164,122],[149,142]];
+const strideMidB = [[155,40],[153,59],[150,100],[153,79],[159,87],[165,121],[150,142],[150,80],[159,94],[148,128],[147,156]];
 const gobletStand = stand.map((point, index) => ({3:[162,79],4:[169,66],7:[155,79],8:[166,65]})[index] ?? point);
 const gobletSquat = squat.map((point, index) => ({3:[175,99],4:[187,83],7:[169,100],8:[184,82]})[index] ?? point);
 const poses = {
+  chair: [chairSeated, chairStanding], calf: [calfStanding, calfRaised],
+  walk: [strideA, strideMidA, strideB, strideMidB],
   squat: [stand, squat], pushup: [reach, wall], bridge: [lying, elevated],
   deadbug: [deadbug, deadbugA, deadbug, deadbugB], march: [stand, marchA, stand, marchB],
   bird: [kneel, birdA, kneel, birdB], goblet: [gobletStand, gobletSquat],
@@ -31,6 +41,9 @@ const poses = {
 };
 
 const cues = {
+  chair: ['Nghiêng nhẹ về trước, đứng lên bằng hai chân.', 'Đẩy hông ra sau và ngồi xuống chậm.'],
+  calf: ['Bám nhẹ điểm tựa, nhón hai gót.', 'Hạ gót từ từ về sàn.'],
+  walk: ['Bước tự nhiên và thả lỏng vai.', 'Giữ bước ngắn, đặt chân nhẹ.', 'Vung tay đối diện chân bước.', 'Giữ nhịp còn nói được trọn câu.'],
   squat: ['Đẩy hông ra sau, giữ gót chạm sàn.', 'Đứng thẳng lên từ từ.'],
   pushup: ['Gập khuỷu, đưa ngực gần tường.', 'Đẩy ra, giữ thân thẳng.'],
   bridge: ['Siết mông và nâng hông.', 'Hạ hông xuống có kiểm soát.'],
@@ -50,6 +63,7 @@ const rasterHeight = height * pixelScale;
 const fps = 24;
 const palette = { bg: 'f3f5ee', floor: '9daaa1', far: '795d96', near: '087164', torso: '193e37', skin: '304640', joint: 'f3f5ee', prop: '525e78' };
 const ffmpeg = process.argv[2] ?? 'ffmpeg';
+const requested = new Set(process.argv.slice(3));
 const folder = new URL('../public/assets/', import.meta.url);
 
 function figure(id, pose) {
@@ -62,6 +76,16 @@ function figure(id, pose) {
     line([77, 127], [77, 157], 'prop', 3);
     line([110, 127], [110, 157], 'prop', 3);
   }
+  if (id === 'chair') {
+    line([103, 88], [104, 126], 'prop', 4);
+    line([104, 126], [145, 126], 'prop', 5);
+    line([107, 128], [107, 158], 'prop', 3);
+    line([141, 128], [141, 158], 'prop', 3);
+  }
+  if (id === 'calf') {
+    line([192, 103], [228, 103], 'prop', 4);
+    line([216, 105], [216, 158], 'prop', 4);
+  }
   if (['bridge', 'deadbug', 'bird', 'press'].includes(id)) line([59, 157], [232, 157], 'prop', 4);
   function limbs(elbow, hand, knee, foot, color, size) {
     line(pose[1], pose[elbow], color, size);
@@ -73,7 +97,8 @@ function figure(id, pose) {
     circle(pose[hand], color, size / 1.9);
     const [x, y] = pose[foot];
     const direction = id === 'row' || id === 'bird' ? -1 : 1;
-    line([x - 1, y], [x + 7 * direction, y], color, size - 2);
+    const toe = id === 'calf' ? [calfStanding[foot][0] + 8, 157] : [x + 7 * direction, y];
+    line([x - 1, y], toe, color, size - 2);
   }
   limbs(7, 8, 9, 10, 'far', 7);
   line(pose[0], pose[1], 'skin', 6);
@@ -153,6 +178,7 @@ function timestamp(frames) {
 }
 
 for (const [id, frames] of Object.entries(poses)) {
+  if (requested.size && !requested.has(id)) continue;
   const scene = frameScene(id, frames);
   await writeFile(new URL(`${id}.svg`, folder), poster(scene(frames[1])));
   const move = frames.length === 2 ? 44 : 32;

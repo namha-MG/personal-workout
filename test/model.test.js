@@ -54,7 +54,7 @@ test('Weight loss adds cardio while weight gain prioritizes longer strength rest
     state.goal = { weight: 73, start: 80 };
     const loss = plan(state, thursday, mode);
     assert.equal(loss.goal, 'Giảm cân');
-    assert.equal(timeline(loss).at(-1).id, 'march');
+    assert.equal(timeline(loss).find(phase => phase.kind === 'cardio').id, 'walk');
     state.goal = { weight: 86, start: 80 };
     const gain = plan(state, thursday, mode);
     assert.equal(gain.goal, 'Tăng cân');
@@ -65,6 +65,33 @@ test('Weight loss adds cardio while weight gain prioritizes longer strength rest
   assert.equal(plan(state, thursday, 'gym').goal, 'Duy trì thể lực');
   state.goal = null;
   assert.equal(plan(state, thursday, 'gym').goal, 'Duy trì thể lực');
+});
+
+test('Walking-focused weight loss keeps strength sets and adds a walk, warmup and cooldown', () => {
+  const state = { ...personalState(), profile: { ...profile, level: 1 }, goal: { weight: 73, start: 80 } };
+  for (const mode of ['home', 'gym']) {
+    delete state.profile.lossMode;
+    const blended = plan(state, thursday, mode);
+    assert.ok(blended.stations.some(item => item.id === 'chair'));
+    assert.ok(blended.stations.some(item => item.id === 'calf'));
+    state.profile.lossMode = 'walking';
+    const walking = plan(state, thursday, mode);
+    assert.equal(walking.rounds, 2);
+    assert.equal(walking.cardioMinutes, 15);
+    assert.ok(walking.cardioMinutes > blended.cardioMinutes);
+    const phases = timeline(walking);
+    assert.equal(phases[0].kind, 'warmup');
+    assert.equal(phases[0].id, 'walk');
+    assert.deepEqual(phases.at(-1), { kind: 'cooldown', seconds: 300, id: 'walk', met: 2 });
+    const kcal = workoutCalories(phases, phases.map(phase => phase.seconds), profile.weight);
+    assert.equal(kcal.kcal, walking.kcal);
+    assert.equal(kcal.movements.find(movement => movement.id === 'walk').seconds, 900);
+    assert.equal(kcal.movements.filter(movement => movement.id === 'walk').length, 1);
+    assert.equal(plan(state, date, mode).cardioMinutes, 0);
+    assert.equal(plan(state, shift(date, 1), mode, true).active, false);
+  }
+  state.goal = null;
+  assert.equal(plan(state, thursday, 'home').cardioId, 'march');
 });
 
 test('Tuesday is reserved for football and nearby workouts are light', () => {

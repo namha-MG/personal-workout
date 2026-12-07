@@ -9,6 +9,7 @@ const activityTiming = [
 ];
 export const levelLabels = ['Mới bắt đầu', 'Đã tập đều', 'Có kinh nghiệm'];
 export const locationLabels = { home: 'Tại nhà', gym: 'Phòng gym' };
+export const lossModeLabels = { mixed: 'Sức mạnh + tim mạch', walking: 'Ưu tiên đi bộ' };
 export const number = (value, digits = 0) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
 export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
@@ -95,9 +96,9 @@ const programs = {
   loss: {
     label: 'Giảm cân',
     name: 'Sức mạnh toàn thân & tim mạch',
-    home: [['squat', 'pushup', 'bridge', 'bird'], ['squat', 'pushup', 'bridge', 'deadbug']],
-    gym: [['goblet', 'row', 'press', 'bridge'], ['goblet', 'press', 'row', 'deadbug']],
-    rest: 60, cardioMinutes: 3
+    home: [['squat', 'pushup', 'bridge', 'bird'], ['chair', 'pushup', 'calf', 'deadbug']],
+    gym: [['goblet', 'row', 'press', 'bridge'], ['chair', 'press', 'row', 'calf']],
+    rest: 60, cardioMinutes: 5
   },
   gain: {
     label: 'Tăng cân',
@@ -136,6 +137,8 @@ export function plan(state, date, mode, override = false) {
   const order = days.indexOf(index);
   const strain = adjustment(state, date);
   const light = isLightDay(index);
+  const losing = program === programs.loss;
+  const walking = losing && p.lossMode === 'walking' && !light;
   const capped = baseline.bmi >= 35 || baseline.bmi < 18.5;
   const level = clamp(p.level + strain.delta, 0, light || capped ? 0 : 2);
   const active = order !== -1 || override;
@@ -145,8 +148,10 @@ export function plan(state, date, mode, override = false) {
   const timing = activityTiming[p.activity];
   const rest = (light ? 65 : program.rest) + timing.rest;
   const reduced = level === 0 && strain.delta < 0;
-  const rounds = (light || reduced ? 1 : [2, 3, 3][level]) + Number(more);
-  const cardioMinutes = light || !program.cardioMinutes ? 0 : program.cardioMinutes + level + (more ? 2 : 0) - Number(reduced);
+  const regularRounds = walking ? 2 : [2, 3, 3][level];
+  const rounds = (light || reduced ? 1 : regularRounds) + Number(more && !walking);
+  const cardioBase = walking ? [10, 15, 20][level] : program.cardioMinutes + level;
+  const cardioMinutes = light || !program.cardioMinutes ? 0 : cardioBase + (more ? 2 : 0) - Number(reduced);
   const stations = ids.map(id => {
     const perSide = perSideExercises.has(id);
     const targets = perSide ? [5, 6, 7] : [8, 10, 12];
@@ -155,8 +160,9 @@ export function plan(state, date, mode, override = false) {
     return { id, reps, perSide, seconds, met: light ? 3 : 4 };
   });
   const workout = {
-    active, days, name: light ? 'Vận động nhẹ quanh buổi đá bóng' : program.name,
-    goal: program.label, stations, mode, level, rest, rounds, cardioMinutes, note: strain.note, light, capped
+    active, days, name: light ? 'Vận động nhẹ quanh buổi đá bóng' : walking ? 'Đi bộ & sức mạnh toàn thân' : program.name,
+    goal: program.label, stations, mode, level, rest, rounds, cardioMinutes, note: strain.note, light, capped,
+    cardioId: losing ? 'walk' : 'march', cooldown: losing && cardioMinutes > 0
   };
   const phases = timeline({ ...workout, active: true });
   const duration = phases.reduce((total, phase) => total + phase.seconds, 0);
@@ -166,7 +172,7 @@ export function plan(state, date, mode, override = false) {
 
 export function timeline(workout) {
   if (!workout.active) return [];
-  const phases = [{ kind: 'warmup', seconds: 300, id: 'march', met: 2 }];
+  const phases = [{ kind: 'warmup', seconds: 300, id: workout.cooldown ? 'walk' : 'march', met: 2 }];
   for (let round = 1; round <= workout.rounds; round++) {
     for (const station of workout.stations) {
       phases.push({ ...station, kind: 'work', round });
@@ -176,8 +182,9 @@ export function timeline(workout) {
     }
   }
   if (workout.cardioMinutes) {
-    phases.push({ kind: 'cardio', seconds: workout.cardioMinutes * 60, id: 'march', met: 4 });
+    phases.push({ kind: 'cardio', seconds: workout.cardioMinutes * 60, id: workout.cardioId, met: workout.cardioId === 'walk' ? 3.5 : 4 });
   }
+  if (workout.cooldown) phases.push({ kind: 'cooldown', seconds: 300, id: 'walk', met: 2 });
   return phases;
 }
 
@@ -194,7 +201,7 @@ export function workoutCalories(phases, elapsed, weight) {
     if (seconds === 0) continue;
     const kcal = phaseCalories(phase, seconds, weight);
     total += kcal;
-    if (phase.kind === 'warmup' || phase.kind === 'rest') {
+    if (phase.kind === 'warmup' || phase.kind === 'rest' || phase.kind === 'cooldown') {
       preparationKcal += kcal;
       continue;
     }

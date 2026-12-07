@@ -1,5 +1,5 @@
-import { activityLabels, bmiLabel, clamp, day, dayIndex, demoState, footballDay, levelLabels, locationLabels, mealLabels, measurements, menu, metrics, number, personalState, phaseCalories, plan, shift, timeline, totals, workoutCalories } from './model.js';
-import { exercises } from './exercises.js';
+import { activityLabels, bmiLabel, clamp, day, dayIndex, demoState, footballDay, levelLabels, locationLabels, lossModeLabels, mealLabels, measurements, menu, metrics, number, personalState, phaseCalories, plan, shift, timeline, totals, workoutCalories } from './model.js';
+import { exercises, weightLossReferences } from './exercises.js';
 
 const icons = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -193,17 +193,25 @@ function workoutPage() {
   }
   const challenge = p.challenge ?? 'standard';
   const challengePicker = `<div class="workout-challenge"><strong>Mức thử thách</strong><div class="segmented" role="group" aria-label="Mức thử thách">${[['standard', 'Tiêu chuẩn'], ['higher', 'Tăng tải']].map(([id, title]) => button(title, 'challenge', '', challenge === id ? 'selected' : '', `data-value="${id}" aria-pressed="${challenge === id}"`)).join('')}</div></div>`;
+  const lossMode = p.lossMode ?? 'mixed';
+  const isLossPlan = w.goal === 'Giảm cân';
+  const lossPicker = isLossPlan ? `<div class="workout-challenge"><strong>Cách tập giảm cân</strong><div class="segmented" role="group" aria-label="Cách tập giảm cân">${Object.entries(lossModeLabels).map(([id, title]) => button(title, 'loss-mode', '', lossMode === id ? 'selected' : '', `data-value="${id}" aria-pressed="${lossMode === id}"`)).join('')}</div></div>` : '';
   return header + `
     <div class="workout-layout"><section class="panel">${panelHeader(w.active ? w.name : 'Ngày phục hồi', selectedDate, workoutDate === today && w.active ? button(session ? 'Tiếp tục buổi tập' : 'Bắt đầu tập', 'start-workout', 'play', 'primary') : '')}
-    ${challengePicker}
+    ${lossPicker}${challengePicker}
     ${w.active ? `<div class="tags"><span>${icon('clock', 16)} ${Math.ceil(w.duration / 60)} phút</span><span>${w.rounds} hiệp mỗi bài</span><span>Nghỉ ${w.rest} giây</span>${w.cardioMinutes ? `<span>${w.cardioMinutes} phút tim mạch</span>` : ''}</div>` : `<p class="body-note">Có thể đi bộ nhẹ hoặc nghỉ hoàn toàn. ${workoutDate === today ? 'Bạn cũng có thể mở buổi tập bổ sung nếu đã hồi phục.' : ''}</p>${workoutDate === today ? button(session ? 'Tiếp tục buổi tập' : 'Tập buổi bổ sung', 'start-workout', 'play', 'secondary') : ''}`}
     ${done.length ? `<p class="body-note">${done.length} buổi đã ghi · ${number(done.reduce((sum, item) => sum + item.kcal, 0))} kcal ước tính.</p>` : ''}
     <h3 class="subhead">${w.active ? 'Động tác trong buổi' : 'Động tác tham khảo'}</h3><div class="exercise-list">${rendered.stations.map(station => exerciseCard(station.id, `${rendered.rounds} hiệp × ${station.reps ? repTarget(station) : station.seconds + ' giây'}`)).join('')}</div>
-    ${w.active && w.cardioMinutes ? `<h3 class="subhead">Tim mạch cuối buổi</h3><div class="exercise-list">${exerciseCard('march', w.cardioMinutes + ' phút · Nhịp còn nói được')}</div>` : ''}</section>
+    ${w.active && w.cardioMinutes ? `<h3 class="subhead">Tim mạch cuối buổi</h3><div class="exercise-list">${exerciseCard(w.cardioId, w.cardioMinutes + ' phút · Nhịp còn nói được' + (w.cooldown ? ' · 5 phút thả lỏng' : ''))}</div>` : ''}</section>
     <aside class="panel">${panelHeader('Cường độ tập', w.light ? 'Buổi nhẹ' : levelLabels[w.level])}<div class="tags"><span>${icon('target', 16)} ${w.goal}</span><span>${icon('zap', 16)} ${activityLabels[p.activity]}</span></div>
-    <p class="body-note">Mức vận động thường ngày điều chỉnh thời gian tập và nghỉ. Chế độ Tăng tải thêm một hiệp mỗi bài khi thể trạng và nhật ký cho phép.</p>
+    <p class="body-note">Mức vận động thường ngày điều chỉnh thời gian tập và nghỉ. ${isLossPlan && lossMode === 'walking' && !w.light ? 'Ở chế độ Ưu tiên đi bộ, Tăng tải thêm 2 phút đi bộ khi thể trạng và nhật ký cho phép.' : 'Tăng tải thêm một hiệp mỗi bài khi thể trạng và nhật ký cho phép.'}</p>
     <p class="body-note">${w.light ? 'Buổi sát ngày đá bóng ưu tiên bài nhẹ. ' : ''}${w.note}${w.capped ? ' Giáo án ưu tiên mức khởi đầu dựa trên BMI hiện tại.' : ''}</p>
-    <p class="body-note">Khởi động 5 phút. Tập có kiểm soát và kết thúc hiệp khi vẫn có thể thực hiện thêm vài lần với kỹ thuật tốt. Dừng nếu thấy đau hoặc chóng mặt.</p>${link('Chỉnh hồ sơ', 'ho-so', 'user', 'secondary')}</aside></div>`;
+    <p class="body-note">Khởi động 5 phút. Tập có kiểm soát và kết thúc hiệp khi vẫn có thể thực hiện thêm vài lần với kỹ thuật tốt. Dừng nếu thấy đau hoặc chóng mặt.</p>${link('Chỉnh hồ sơ', 'ho-so', 'user', 'secondary')}
+    <details class="workout-sources"><summary>Nguồn giáo án giảm cân</summary><ul>${Object.values(weightLossReferences).map(reference => `<li>${referenceLink(reference)}</li>`).join('')}</ul>${isLossPlan ? '' : link('Đặt mục tiêu giảm cân', 'ho-so', 'target', 'text-button')}</details></aside></div>`;
+}
+
+function referenceLink(reference) {
+  return `<a href="${reference.url}" target="_blank" rel="noopener noreferrer">${safe(reference.label)}</a>`;
 }
 
 function repTarget({ reps, perSide }) {
@@ -250,7 +258,7 @@ function calorieBreakdown({ movements, preparationKcal }) {
     const label = safe(exercises[item.id]?.name ?? item.id) + (item.kind === 'cardio' ? ' · Tim mạch' : '');
     return `<div><dt>${label} <small>${clockText(Math.round(item.seconds))}</small></dt><dd>${burnText(item.kcal)}</dd></div>`;
   });
-  if (preparationKcal > 0) rows.push(`<div><dt>Khởi động và nghỉ</dt><dd>${burnText(preparationKcal)}</dd></div>`);
+  if (preparationKcal > 0) rows.push(`<div><dt>Khởi động, nghỉ và thả lỏng</dt><dd>${burnText(preparationKcal)}</dd></div>`);
   return rows.length ? `<dl class="calorie-breakdown">${rows.join('')}</dl>` : '';
 }
 
@@ -347,7 +355,8 @@ function openExercise(id) {
         ${button('Chuẩn 1×', 'video-speed', '', 'selected', 'data-value="1" aria-pressed="true"')}
       </div>
     </div>
-    <ol class="tips">${e.tips.map(tip => `<li>${tip}</li>`).join('')}</ol>`, 'exercise');
+    <ol class="tips">${e.tips.map(tip => `<li>${tip}</li>`).join('')}</ol>
+    ${e.source ? `<p class="exercise-source">${referenceLink(e.source)}</p>` : ''}`, 'exercise');
   const video = dialog.querySelector('video');
   const track = video.textTracks[0];
   const caption = dialog.querySelector('.exercise-caption');
@@ -420,7 +429,7 @@ function clockText(seconds) {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(Math.floor(seconds) % 60).padStart(2, '0')}`;
 }
 
-const phaseNames = { warmup: 'Khởi động', work: 'Đang tập', rest: 'Nghỉ giữa hiệp', cardio: 'Tim mạch cuối buổi' };
+const phaseNames = { warmup: 'Khởi động', work: 'Đang tập', rest: 'Nghỉ giữa hiệp', cardio: 'Tim mạch cuối buổi', cooldown: 'Thả lỏng' };
 
 function startWorkout() {
   if (!session) {
@@ -448,6 +457,7 @@ function renderTimer() {
     <p class="timer-phase">${phaseNames[phase.kind]}${phase.round ? ' · Hiệp ' + phase.round + '/' + session.workout.rounds : ''}</p>
     <h3>${phase.kind === 'rest' && next ? 'Tiếp theo: ' + exercises[next.id].name : e.name}</h3>
     ${phase.reps ? `<p class="timer-phase">${repTarget(phase)} · Tập có kiểm soát</p>` : ''}
+    ${phase.id === 'walk' && (phase.kind === 'warmup' || phase.kind === 'cooldown') ? '<p class="timer-phase">Đi chậm, thả lỏng vai</p>' : ''}
     <div class="timer-value" id="timer-value" role="timer"></div>
     ${phaseBurn(previous, previousSeconds)}
     <div class="row-actions">${button(session.deadline ? 'Tạm dừng' : 'Bắt đầu đếm', 'toggle-timer', session.deadline ? 'clock' : 'play', 'primary')}${button(phase.kind === 'work' ? 'Kết thúc hiệp' : 'Qua bước', 'skip-phase', '', 'secondary')}</div>
@@ -456,8 +466,9 @@ function renderTimer() {
 }
 
 function phaseBurn(phase, seconds) {
-  if (phase?.kind !== 'work' || seconds <= 0) return '';
-  return `<div class="timer-burn" role="status"><span>${exercises[phase.id].name} · Hiệp ${phase.round}</span><strong>${burnText(phaseCalories(phase, seconds, session.weight))} <small>ước tính</small></strong></div>`;
+  if (!phase || !['work', 'cardio'].includes(phase.kind) || !(seconds > 0)) return '';
+  const label = phase.round ? 'Hiệp ' + phase.round : 'Tim mạch';
+  return `<div class="timer-burn" role="status"><span>${exercises[phase.id].name} · ${label}</span><strong>${burnText(phaseCalories(phase, seconds, session.weight))} <small>ước tính</small></strong></div>`;
 }
 
 function remainingTime() {
@@ -531,6 +542,11 @@ const actions = {
   challenge: target => {
     state.profile.challenge = target.dataset.value;
     commit(session ? 'Đã cập nhật mức thử thách cho buổi tập tiếp theo.' : 'Đã cập nhật mức thử thách.');
+    restoreActionFocus(target);
+  },
+  'loss-mode': target => {
+    state.profile.lossMode = target.dataset.value;
+    commit(session ? 'Đã cập nhật cách tập cho buổi tiếp theo.' : 'Đã cập nhật cách tập giảm cân.');
     restoreActionFocus(target);
   },
   'workout-date': target => { workoutDate = target.dataset.value; render(); restoreActionFocus(target); },
@@ -623,7 +639,7 @@ document.addEventListener('submit', event => {
     state.profile = {
       age: numeric('age'), sex: value('sex'), height, weight: numeric('weight'), activity: numeric('activity'),
       level: numeric('level'), days: numeric('days'), mode: value('mode'), adapt: data.has('adapt'),
-      challenge: state.profile?.challenge ?? 'standard'
+      challenge: state.profile?.challenge ?? 'standard', lossMode: state.profile?.lossMode ?? 'mixed'
     };
     message = 'Đã lưu hồ sơ và cập nhật giáo án.';
   } else if (type === 'goal') {
