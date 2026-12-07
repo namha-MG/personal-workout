@@ -152,6 +152,7 @@ main:focus { outline: none; }
 .exercise-card img { width: 72px; height: 46px; object-fit: contain; border-radius: 6px; background: #f3f5ee; }
 .exercise-card strong, .exercise-card span { display: block; }
 .exercise-card div span { color: var(--subtle); font-size: .78rem; }
+.exercise-card div .exercise-kcal, .exercise-controls .exercise-kcal { color: var(--green); margin-top: 2px; font-weight: 700; }
 .play-icon { color: var(--green); }
 .meal-list { display: grid; gap: 8px; }
 .meal { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--raised); }
