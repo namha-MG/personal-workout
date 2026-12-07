@@ -78,43 +78,70 @@ export function adjustment(state, date) {
   return { delta: 0, note: 'Giữ cường độ hiện tại dựa trên các buổi đã ghi.' };
 }
 
-export const programs = {
-  home: [
-    ['squat', 'pushup', 'bridge', 'deadbug'],
-    ['march', 'squat', 'bird', 'bridge'],
-    ['squat', 'pushup', 'bird', 'deadbug']
-  ],
-  gym: [
-    ['goblet', 'row', 'press', 'bridge'],
-    ['march', 'goblet', 'row', 'deadbug'],
-    ['goblet', 'press', 'row', 'bird']
-  ]
+export const footballDay = 2;
+export const trainingDays = { 2: [4, 0], 3: [1, 4, 6], 4: [1, 3, 5, 0] };
+
+const programs = {
+  loss: {
+    label: 'Giảm cân',
+    name: 'Tim mạch nhẹ & sức mạnh toàn thân',
+    home: [['march', 'squat', 'pushup', 'bridge'], ['march', 'squat', 'bird', 'pushup']],
+    gym: [['march', 'goblet', 'row', 'bridge'], ['march', 'goblet', 'press', 'deadbug']],
+    exercise: [30, 35, 40], rest: [45, 40, 35]
+  },
+  gain: {
+    label: 'Tăng cân',
+    name: 'Sức mạnh toàn thân',
+    home: [['squat', 'pushup', 'bridge', 'deadbug'], ['squat', 'pushup', 'bridge', 'bird']],
+    gym: [['goblet', 'row', 'press', 'bridge'], ['goblet', 'press', 'row', 'bird']],
+    exercise: [25, 30, 35], rest: [70, 65, 60]
+  },
+  maintain: {
+    label: 'Duy trì thể lực',
+    name: 'Sức mạnh & thăng bằng',
+    home: [['squat', 'pushup', 'bird', 'deadbug'], ['march', 'squat', 'pushup', 'bridge']],
+    gym: [['goblet', 'press', 'row', 'bird'], ['march', 'goblet', 'row', 'deadbug']],
+    exercise: [25, 35, 40], rest: [50, 45, 40]
+  }
 };
+
+function goalProgram(goal, weight) {
+  if (!goal) return programs.maintain;
+  const start = goal.start ?? weight;
+  if (goal.weight < start && weight - goal.weight > 0.5) return programs.loss;
+  if (goal.weight > start && goal.weight - weight > 0.5) return programs.gain;
+  return programs.maintain;
+}
 
 export function plan(state, date, mode, override = false) {
   if (!state.profile) return null;
   const p = state.profile;
   const index = dayIndex(date);
-  const schedules = { 2: [2, 5], 3: [1, 3, 5], 4: [1, 2, 4, 6] };
-  const days = schedules[p.days];
+  const days = trainingDays[p.days];
+  const baseline = metrics(state, date);
+  const program = goalProgram(state.goal, baseline.weight);
+  if (index === footballDay) {
+    return { active: false, football: true, days, mode, name: 'Đá bóng', ids: [], goal: program.label };
+  }
   const order = days.indexOf(index);
   const strain = adjustment(state, date);
-  const baseline = metrics(state, date);
+  const light = index === footballDay - 1 || index === footballDay + 1;
   const maxLevel = baseline.bmi >= 35 || baseline.bmi < 18.5 ? 0 : 2;
-  const level = clamp(Math.min(p.level + strain.delta, maxLevel), 0, 2);
+  const level = clamp(p.level + strain.delta, 0, light ? 0 : maxLevel);
   const active = order !== -1 || override;
-  const type = (order === -1 ? index : order) % programs[mode].length;
-  const names = ['Sức mạnh toàn thân', 'Vận động & thăng bằng', 'Sức mạnh & thân giữa'];
-  const ids = programs[mode][type];
-  const exerciseSeconds = [25, 35, 40][level];
-  const rest = [45, 40, 35][level];
-  const rounds = [2, 3, 3][level];
+  const type = (order === -1 ? index : order) % program[mode].length;
+  const ids = light ? ['march', 'bird', 'bridge'] : program[mode][type];
+  const exerciseSeconds = light ? 20 : program.exercise[level];
+  const rest = light ? 75 : program.rest[level];
+  const rounds = light ? 1 : [2, 3, 3][level];
+  const workMet = light ? 3 : 4;
   const work = ids.length * rounds * exerciseSeconds;
   const duration = 300 + work + (ids.length * rounds - 1) * rest;
-  return { active, days, name: names[type], ids, mode, level, exerciseSeconds, rest, rounds, duration, kcal: Math.round((work * 4 + (duration - work) * 2) / 3600 * baseline.weight), note: strain.note, capped: maxLevel === 0 };
+  return { active, days, name: light ? 'Vận động nhẹ quanh buổi đá bóng' : program.name, goal: program.label, ids, mode, level, exerciseSeconds, rest, rounds, duration, workMet, kcal: Math.round((work * workMet + (duration - work) * 2) / 3600 * baseline.weight), note: strain.note, light, capped: maxLevel === 0 };
 }
 
 export function timeline(workout) {
+  if (!workout.active) return [];
   const phases = [{ kind: 'warmup', seconds: 300, id: 'march' }];
   for (let round = 1; round <= workout.rounds; round++) {
     for (const id of workout.ids) {

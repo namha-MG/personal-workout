@@ -1,4 +1,4 @@
-import { activityLabels, bmiLabel, clamp, day, dayIndex, demoState, levelLabels, locationLabels, mealLabels, measurements, menu, metrics, number, personalState, plan, shift, timeline, totals } from './model.js';
+import { activityLabels, bmiLabel, clamp, day, dayIndex, demoState, footballDay, levelLabels, locationLabels, mealLabels, measurements, menu, metrics, number, personalState, plan, shift, timeline, totals } from './model.js';
 import { exercises } from './exercises.js';
 
 const icons = {
@@ -120,7 +120,7 @@ function dashboard() {
     <section class="stats" aria-label="Chỉ số cơ thể">${cards.map(([symbol, color, title, value, unit, hint]) => `<article class="stat"><div class="stat-label"><span class="tile-icon ${color}">${icon(symbol, 18)}</span><span>${title}</span></div><div class="stat-value">${value ?? '—'} <small>${unit}</small></div><p>${hint ?? 'Cần thông tin hồ sơ'}</p></article>`).join('')}</section>
     <div class="dashboard-grid"><section class="panel trend-panel">${panelHeader('Tiến độ cơ thể', 'Theo dõi cân nặng và vòng bụng', chartToggle())}${chart(false)}<div class="panel-foot">${link('Xem nhật ký tiến độ', 'tien-do', 'chart', 'text-button')}</div></section>
     <section class="panel calories-panel">${panelHeader('Năng lượng hôm nay', m ? 'Mục tiêu ' + number(m.budget) + ' kcal' : 'Theo dõi từ nhật ký dinh dưỡng')}${energy(t, m)}<div class="panel-foot">${link('Nhật ký dinh dưỡng', 'dinh-duong', 'food', 'text-button')}</div></section></div>
-    <section class="panel today-workout">${panelHeader(w?.active ? 'Buổi tập hôm nay' : 'Lịch tập', w?.active ? w.name : w ? 'Hôm nay là ngày phục hồi.' : 'Tạo giáo án sau khi lưu hồ sơ.', link('Xem lịch tập', 'tap-luyen', 'calendar', 'secondary'))}${w?.active ? `<div class="tags"><span>${icon(w.mode === 'home' ? 'home' : 'gym', 15)} ${locationLabels[w.mode]}</span><span>${icon('clock', 15)} ${Math.ceil(w.duration / 60)} phút</span><span>${w.ids.length} động tác</span></div>` : ''}</section>`;
+    <section class="panel today-workout">${panelHeader(w?.active ? 'Buổi tập hôm nay' : 'Lịch tập', w?.active ? w.name : w?.football ? 'Hôm nay dành cho bóng đá.' : w ? 'Hôm nay là ngày phục hồi.' : 'Tạo giáo án sau khi lưu hồ sơ.', link('Xem lịch tập', 'tap-luyen', 'calendar', 'secondary'))}${w?.active ? `<div class="tags"><span>${icon(w.mode === 'home' ? 'home' : 'gym', 15)} ${locationLabels[w.mode]}</span><span>${icon('clock', 15)} ${Math.ceil(w.duration / 60)} phút</span><span>${w.ids.length} động tác</span></div>` : ''}</section>`;
 }
 
 function energy(t, m) {
@@ -167,26 +167,33 @@ function pageTitle(title, description, actions = '') {
 
 function workoutPage() {
   const p = state.profile;
-  const intro = pageTitle('Tập luyện', 'Lịch tập theo thể trạng, kinh nghiệm và nơi bạn chọn.');
+  const description = 'Giáo án theo mục tiêu cân nặng, thể trạng và nơi tập.';
+  const intro = pageTitle('Tập luyện', description);
   if (!p) return intro + `<section class="panel">${empty('gym', 'Thiết lập hồ sơ để tạo giáo án', 'Thông tin cơ thể và lịch rảnh giúp Bền chọn bài tập phù hợp.', link('Thiết lập hồ sơ', 'ho-so', 'user', 'primary'))}</section>`;
   const w = plan(state, workoutDate, p.mode);
   const start = shift(workoutDate, -((dayIndex(workoutDate) + 6) % 7));
   const location = `<div class="segmented" aria-label="Nơi tập">${Object.entries(locationLabels).map(([mode, label]) => button(label, 'mode', mode === 'home' ? 'home' : 'gym', p.mode === mode ? 'selected' : '', `data-value="${mode}" aria-pressed="${p.mode === mode}"`)).join('')}</div>`;
   const rendered = plan(state, workoutDate, p.mode, true);
   const done = totals(state, workoutDate).sessions;
-  return pageTitle('Tập luyện', 'Lịch tập theo thể trạng, kinh nghiệm và nơi bạn chọn.', location) + `
-    <section class="panel week-card">${panelHeader('Lịch trong tuần', 'Chọn ngày để xem bài tập', `<div class="week-actions">${button('Tuần trước', 'week', '', 'secondary', 'data-value="-7"')}${button('Tuần sau', 'week', '', 'secondary', 'data-value="7"')}</div>`)}
+  const selectedDate = dateText(workoutDate, { weekday: 'long', day: 'numeric', month: 'long' });
+  const header = pageTitle('Tập luyện', description, location) + `
+    <section class="panel week-card">${panelHeader('Lịch trong tuần', 'Thứ Ba dành cho bóng đá', `<div class="week-actions">${button('Tuần trước', 'week', '', 'secondary', 'data-value="-7"')}${button('Tuần sau', 'week', '', 'secondary', 'data-value="7"')}</div>`)}
     <div class="week">${Array.from({ length: 7 }, (_, index) => {
       const date = shift(start, index);
-      const training = w.days.includes(dayIndex(date));
+      const weekday = dayIndex(date);
       const finished = state.sessions.some(item => item.date === date);
-      return `<button class="day-card ${date === workoutDate ? 'active' : ''}" data-action="workout-date" data-value="${date}" aria-pressed="${date === workoutDate}"><span>${weekdays[dayIndex(date)]} · ${shortDate(date)}</span><strong>${finished ? 'Đã tập' : training ? 'Tập luyện' : 'Phục hồi'}</strong></button>`;
-    }).join('')}</div></section>
-    <div class="workout-layout"><section class="panel">${panelHeader(w.active ? w.name : 'Ngày phục hồi', dateText(workoutDate, { weekday: 'long', day: 'numeric', month: 'long' }), workoutDate === today && w.active ? button(session ? 'Tiếp tục buổi tập' : 'Bắt đầu tập', 'start-workout', 'play', 'primary') : '')}
+      const label = weekday === footballDay ? 'Đá bóng' : finished ? 'Đã tập' : w.days.includes(weekday) ? 'Tập luyện' : 'Phục hồi';
+      return `<button class="day-card ${date === workoutDate ? 'active' : ''}" data-action="workout-date" data-value="${date}" aria-pressed="${date === workoutDate}"><span>${weekdays[weekday]} · ${shortDate(date)}</span><strong>${label}</strong></button>`;
+    }).join('')}</div></section>`;
+  if (w.football) {
+    return header + `<section class="panel">${panelHeader(w.name, selectedDate)}<p class="body-note">Giáo án dành ngày này cho bóng đá. Bạn có thể ghi lượng calo tiêu hao trong nhật ký vận động.</p>${link('Mở nhật ký dinh dưỡng', 'dinh-duong', 'food', 'secondary')}</section>`;
+  }
+  return header + `
+    <div class="workout-layout"><section class="panel">${panelHeader(w.active ? w.name : 'Ngày phục hồi', selectedDate, workoutDate === today && w.active ? button(session ? 'Tiếp tục buổi tập' : 'Bắt đầu tập', 'start-workout', 'play', 'primary') : '')}
     ${w.active ? `<div class="tags"><span>${icon('clock', 16)} ${Math.ceil(w.duration / 60)} phút</span><span>${w.rounds} vòng</span><span>${w.exerciseSeconds} giây tập / ${w.rest} giây nghỉ</span></div>` : `<p class="body-note">Có thể đi bộ nhẹ hoặc nghỉ hoàn toàn. ${workoutDate === today ? 'Bạn cũng có thể mở buổi tập bổ sung nếu đã hồi phục.' : ''}</p>${workoutDate === today ? button(session ? 'Tiếp tục buổi tập' : 'Tập buổi bổ sung', 'start-workout', 'play', 'secondary') : ''}`}
     ${done.length ? `<p class="body-note">${done.length} buổi đã ghi · ${number(done.reduce((sum, item) => sum + item.kcal, 0))} kcal ước tính.</p>` : ''}
     <h3 class="subhead">${w.active ? 'Động tác trong buổi' : 'Động tác tham khảo'}</h3><div class="exercise-list">${rendered.ids.map(id => exerciseCard(id, rendered)).join('')}</div></section>
-    <aside class="panel">${panelHeader('Cường độ tập', levelLabels[w.level])}<div class="tags"><span>${icon('zap', 16)} ${p.adapt ? 'Tự động điều chỉnh' : 'Điều chỉnh thủ công'}</span></div><p class="body-note">${w.note}${w.capped ? ' Giáo án ưu tiên mức khởi đầu dựa trên BMI hiện tại.' : ''}</p><p class="body-note">Khởi động 5 phút. Chọn biên độ thoải mái và dừng nếu thấy đau hoặc chóng mặt.</p>${link('Chỉnh hồ sơ', 'ho-so', 'user', 'secondary')}</aside></div>`;
+    <aside class="panel">${panelHeader('Cường độ tập', w.light ? 'Buổi nhẹ' : levelLabels[w.level])}<div class="tags"><span>${icon('target', 16)} ${w.goal}</span><span>${icon('zap', 16)} ${p.adapt ? 'Tự động điều chỉnh' : 'Điều chỉnh thủ công'}</span></div><p class="body-note">${w.light ? 'Giảm số vòng và kéo dài thời gian nghỉ vì buổi này sát ngày đá bóng.' : w.note + (w.capped ? ' Giáo án ưu tiên mức khởi đầu dựa trên BMI hiện tại.' : '')}</p><p class="body-note">Khởi động 5 phút. Chọn biên độ thoải mái và dừng nếu thấy đau hoặc chóng mặt.</p>${link('Chỉnh hồ sơ', 'ho-so', 'user', 'secondary')}</aside></div>`;
 }
 
 function exerciseCard(id, w) {
@@ -254,7 +261,7 @@ function profilePage() {
     ${m ? `<form data-form="goal"><div class="form-grid single">
       ${field('Cân nặng mục tiêu (kg)', input('weight', 'number', goal?.weight, 'required min="30" max="350" step="0.1"'))}
       ${field('Ngày dự kiến (tùy chọn)', input('date', 'date', goal?.date, 'min="' + today + '"'))}</div>
-      <p class="body-note">Chọn mức cân nặng tương ứng BMI từ 18,5. Ngày dự kiến chỉ dùng để theo dõi.</p><button class="button primary" type="submit">${icon('target', 18)} Lưu mục tiêu</button></form>` : ''}
+      <p class="body-note">Cân nặng mục tiêu dùng để chọn giáo án và phải tương ứng BMI từ 18,5. Ngày dự kiến chỉ dùng để theo dõi.</p><button class="button primary" type="submit">${icon('target', 18)} Lưu mục tiêu</button></form>` : ''}
     ${state.demo ? `<div class="demo-note"><strong>Bạn đang xem hồ sơ mẫu</strong><p>Tạo hồ sơ riêng để bắt đầu với nhật ký trống.</p>${button('Dùng dữ liệu của tôi', 'personal', 'user', 'secondary')}</div>` : ''}</section></div>`;
 }
 
@@ -300,8 +307,11 @@ const phaseNames = { warmup: 'Khởi động', work: 'Đang tập', rest: 'Ngh�
 
 function startWorkout() {
   if (!session) {
-    const w = plan(state, today, state.profile.mode, true);
-    session = { workout: w, phases: timeline(w), index: 0, remaining: 300000, deadline: null };
+    const date = day();
+    const w = plan(state, date, state.profile.mode, true);
+    if (!w.active) return notice('Thứ Ba dành cho bóng đá.');
+    const phases = timeline(w);
+    session = { date, workout: w, phases, index: 0, remaining: phases[0].seconds * 1000, deadline: null };
   }
   if (session.index >= session.phases.length) return completeWorkout();
   renderTimer();
@@ -345,7 +355,7 @@ function pauseTimer() {
 function advance(automatic = false) {
   const phase = session.phases[session.index];
   const elapsed = phase.seconds - remainingTime() / 1000;
-  session.energySeconds = (session.energySeconds ?? 0) + elapsed * (phase.kind === 'work' ? 4 : 2);
+  session.energySeconds = (session.energySeconds ?? 0) + elapsed * (phase.kind === 'work' ? session.workout.workMet : 2);
   pauseTimer();
   session.index++;
   if (session.index >= session.phases.length) return completeWorkout();
@@ -360,7 +370,7 @@ function advance(automatic = false) {
 function completeWorkout() {
   pauseTimer();
   const phase = session.phases[session.index];
-  const partial = phase ? (phase.seconds - session.remaining / 1000) * (phase.kind === 'work' ? 4 : 2) : 0;
+  const partial = phase ? (phase.seconds - session.remaining / 1000) * (phase.kind === 'work' ? session.workout.workMet : 2) : 0;
   const energySeconds = (session.energySeconds ?? 0) + partial;
   if (energySeconds < 2) {
     if (phase) renderTimer();
@@ -368,7 +378,7 @@ function completeWorkout() {
     notice('Bắt đầu đếm thời gian tập trước khi lưu buổi.');
     return;
   }
-  const kcal = Math.round(energySeconds / 3600 * metrics(state).weight);
+  const kcal = Math.round(energySeconds / 3600 * metrics(state, session.date).weight);
   openDialog('Kết thúc buổi tập', `<form data-form="finish" data-kcal="${kcal}"><p class="body-note">${number(kcal)} kcal tiêu hao ước tính từ thời gian đã tập.</p>
     ${field('Bạn thấy buổi tập thế nào?', select('effort', { easy: 'Dễ', ok: 'Vừa sức', hard: 'Quá sức' }, 'ok'))}
     <p class="body-note">Cảm nhận này được dùng để điều chỉnh những buổi sau.</p><button class="button primary" type="submit">${icon('check', 18)} Lưu buổi tập</button></form>`, 'finish');
@@ -468,7 +478,7 @@ document.addEventListener('submit', event => {
     const weight = numeric('weight');
     const start = state.goal?.weight === weight ? state.goal.start : metrics(state).weight;
     state.goal = { weight, date: value('date'), start };
-    message = 'Đã lưu mục tiêu cân nặng.';
+    message = 'Đã lưu mục tiêu cân nặng và cập nhật giáo án.';
   } else if (type === 'measurement') {
     const entry = { date: value('date'), weight: numeric('weight'), waist: value('waist') ? numeric('waist') : null };
     state.measurements = state.measurements.filter(item => item.date !== entry.date);
@@ -489,7 +499,7 @@ document.addEventListener('submit', event => {
   } else if (type === 'finish') {
     if (!session) return;
     const kcal = Number(form.dataset.kcal);
-    state.sessions.push({ id: uid(), date: today, name: session.workout.name, effort: value('effort'), kcal, created: Date.now() });
+    state.sessions.push({ id: uid(), date: session.date, name: session.workout.name, effort: value('effort'), kcal, created: Date.now() });
     session = null;
     message = 'Đã lưu buổi tập.';
   }
