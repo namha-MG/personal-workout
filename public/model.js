@@ -1,0 +1,189 @@
+export const activityFactors = [1.2, 1.375, 1.55, 1.725, 1.9];
+export const activityLabels = ['Ít vận động', 'Vận động nhẹ', 'Vận động vừa', 'Vận động nhiều', 'Vận động rất nhiều'];
+export const levelLabels = ['Mới bắt đầu', 'Đã tập đều', 'Có kinh nghiệm'];
+export const locationLabels = { home: 'Tại nhà', gym: 'Phòng gym' };
+export const number = (value, digits = 0) => new Intl.NumberFormat('vi-VN', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value);
+export const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+export function day(date = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit' }).format(date);
+}
+
+export function shift(date, days) {
+  const result = new Date(date + 'T12:00:00Z');
+  result.setUTCDate(result.getUTCDate() + days);
+  return result.toISOString().slice(0, 10);
+}
+
+export function dayIndex(date) {
+  return new Date(date + 'T12:00:00Z').getUTCDay();
+}
+
+export function measurements(state, through = day()) {
+  return state.measurements.filter(item => item.date <= through).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+export function metrics(state, date = day()) {
+  const p = state.profile;
+  if (!p) return null;
+  const last = measurements(state, date).at(-1);
+  const weight = last?.weight ?? p.weight;
+  const bmi = weight / (p.height / 100) ** 2;
+  const bmr = Math.round(10 * weight + 6.25 * p.height - 5 * p.age + (p.sex === 'm' ? 5 : -161));
+  const tdee = Math.round(bmr * activityFactors[p.activity]);
+  const target = state.goal?.weight;
+  const canReduce = bmi >= 18.5 && target != null && weight - target >= 0.05;
+  const deficit = canReduce ? Math.min(350, Math.round(tdee * 0.15), Math.max(0, tdee - Math.max(1500, bmr))) : 0;
+  return { weight, bmi, bmr, tdee, target, deficit, budget: tdee - deficit, waist: last?.waist };
+}
+
+export function bmiLabel(bmi) {
+  if (bmi < 18.5) return 'Thiếu cân';
+  if (bmi < 25) return 'Cân nặng khỏe mạnh';
+  if (bmi < 30) return 'Thừa cân';
+  return 'Béo phì';
+}
+
+export function totals(state, date) {
+  const meals = state.meals.filter(entry => entry.date === date);
+  const activities = state.activities.filter(entry => entry.date === date);
+  const sessions = state.sessions.filter(entry => entry.date === date);
+  return {
+    intake: meals.reduce((sum, entry) => sum + entry.kcal, 0),
+    burn: [...activities, ...sessions].reduce((sum, entry) => sum + entry.kcal, 0),
+    meals, activities, sessions
+  };
+}
+
+export function adjustment(state, date) {
+  const p = state.profile;
+  if (!p || !p.adapt) return { delta: 0, note: 'Điều chỉnh tự động đang tắt.' };
+  const history = state.sessions.filter(item => item.date < date).slice().sort((a, b) => b.date.localeCompare(a.date) || b.created - a.created);
+  const recent = history.filter(item => item.date >= shift(date, -21)).slice(0, 3);
+  if (recent.some((item, index) => index < 2 && item.effort === 'hard')) {
+    return { delta: -1, note: 'Giảm tải vì có buổi gần đây được đánh giá là quá sức.' };
+  }
+  const data = measurements(state, shift(date, -1)).filter(item => item.date >= shift(date, -21));
+  if (data.length > 1) {
+    const first = data[0];
+    const last = data.at(-1);
+    const elapsed = (Date.parse(last.date) - Date.parse(first.date)) / 86400000;
+    if (elapsed >= 7 && (first.weight - last.weight) / first.weight * 7 / elapsed > 0.01) {
+      return { delta: -1, note: 'Giảm tải vì cân nặng giảm nhanh trong các lần đo gần đây.' };
+    }
+  }
+  if (new Set(recent.map(item => item.date)).size === 3 && recent.every(item => item.effort === 'easy')) {
+    return { delta: 1, note: 'Tăng nhẹ sau ba ngày tập gần đây đều được đánh giá là dễ.' };
+  }
+  return { delta: 0, note: 'Giữ cường độ hiện tại dựa trên các buổi đã ghi.' };
+}
+
+export const programs = {
+  home: [
+    ['squat', 'pushup', 'bridge', 'deadbug'],
+    ['march', 'squat', 'bird', 'bridge'],
+    ['squat', 'pushup', 'bird', 'deadbug']
+  ],
+  gym: [
+    ['goblet', 'row', 'press', 'bridge'],
+    ['march', 'goblet', 'row', 'deadbug'],
+    ['goblet', 'press', 'row', 'bird']
+  ]
+};
+
+export function plan(state, date, mode, override = false) {
+  if (!state.profile) return null;
+  const p = state.profile;
+  const index = dayIndex(date);
+  const schedules = { 2: [2, 5], 3: [1, 3, 5], 4: [1, 2, 4, 6] };
+  const days = schedules[p.days];
+  const order = days.indexOf(index);
+  const strain = adjustment(state, date);
+  const baseline = metrics(state, date);
+  const maxLevel = baseline.bmi >= 35 || baseline.bmi < 18.5 ? 0 : 2;
+  const level = clamp(Math.min(p.level + strain.delta, maxLevel), 0, 2);
+  const active = order !== -1 || override;
+  const type = (order === -1 ? index : order) % programs[mode].length;
+  const names = ['Sức mạnh toàn thân', 'Vận động & thăng bằng', 'Sức mạnh & thân giữa'];
+  const ids = programs[mode][type];
+  const exerciseSeconds = [25, 35, 40][level];
+  const rest = [45, 40, 35][level];
+  const rounds = [2, 3, 3][level];
+  const work = ids.length * rounds * exerciseSeconds;
+  const duration = 300 + work + (ids.length * rounds - 1) * rest;
+  return { active, days, name: names[type], ids, mode, level, exerciseSeconds, rest, rounds, duration, kcal: Math.round((work * 4 + (duration - work) * 2) / 3600 * baseline.weight), note: strain.note, capped: maxLevel === 0 };
+}
+
+export function timeline(workout) {
+  const phases = [{ kind: 'warmup', seconds: 300, id: 'march' }];
+  for (let round = 1; round <= workout.rounds; round++) {
+    for (const id of workout.ids) {
+      phases.push({ kind: 'work', seconds: workout.exerciseSeconds, id, round });
+      if (!(round === workout.rounds && id === workout.ids.at(-1))) {
+        phases.push({ kind: 'rest', seconds: workout.rest, id, round });
+      }
+    }
+  }
+  return phases;
+}
+
+const menus = [
+  [
+    ['Yến mạch, sữa chua và chuối', 'Yến mạch 45 g · sữa chua 150 g · chuối 100 g · đậu phộng 15 g', 435],
+    ['Cơm gạo lứt và gà áp chảo', 'Cơm 180 g · ức gà 150 g · bông cải 150 g · dầu 10 g', 585],
+    ['Táo và sữa chua', 'Táo 160 g · sữa chua 170 g · hạnh nhân 10 g', 240],
+    ['Cá hồi, khoai lang và rau luộc', 'Cá hồi 130 g · khoai lang 200 g · rau 150 g · dầu 5 g', 540]
+  ],
+  [
+    ['Bánh mì nguyên cám và trứng', 'Bánh mì 75 g · trứng 2 quả · cà chua 100 g · bơ 45 g', 440],
+    ['Cơm, bò xào và rau cải', 'Cơm 180 g · bò nạc 130 g · cải 180 g · dầu 10 g', 600],
+    ['Sữa đậu nành và ổi', 'Sữa đậu nành 250 ml · ổi 150 g · hạt điều 10 g', 250],
+    ['Đậu phụ sốt cà, cơm và canh rau', 'Đậu phụ 200 g · cơm 175 g · cà chua và rau 250 g · dầu 7 g', 510]
+  ],
+  [
+    ['Khoai lang, trứng và sữa', 'Khoai lang 180 g · trứng 2 quả · sữa tươi 180 ml', 450],
+    ['Bún gà và rau trộn', 'Bún 220 g · gà 150 g · rau 160 g · đậu phộng 15 g', 590],
+    ['Thanh long và sữa chua', 'Thanh long 180 g · sữa chua 170 g · hạt chia 10 g', 235],
+    ['Cơm, cá hấp và đậu que', 'Cơm 180 g · cá 160 g · đậu que 150 g · dầu 7 g', 525]
+  ]
+];
+export const mealLabels = ['Bữa sáng', 'Bữa trưa', 'Bữa phụ', 'Bữa tối'];
+
+export function menu(state, date, variation = 0) {
+  const calculation = metrics(state, date);
+  if (!calculation) return [];
+  const budget = calculation.budget;
+  const index = Math.floor(Date.parse(date) / 86400000);
+  const selected = menus[((index + variation) % menus.length + menus.length) % menus.length];
+  let assigned = 0;
+  return selected.map(([name, portions, standard], slot) => {
+    const kcal = slot === 3 ? budget - assigned : Math.round(budget * standard / 1800);
+    assigned += kcal;
+    const quantities = portions.replace(/(\d+(?:\.\d+)?) (g|ml|quả)(?= ·|$)/g, (_, amount, unit) => {
+      const scaled = Number(amount) * kcal / standard;
+      return (unit === 'quả' ? number(Math.round(scaled * 2) / 2, scaled % 1 < 0.25 || scaled % 1 >= 0.75 ? 0 : 1) : Math.max(1, Math.round(scaled))) + ' ' + unit;
+    });
+    return { slot, name, portions: quantities, kcal };
+  });
+}
+
+export function personalState() {
+  return { demo: false, profile: null, goal: null, measurements: [], meals: [], activities: [], sessions: [], variants: {} };
+}
+
+export function demoState(date = day()) {
+  const state = personalState();
+  const history = [76.8, 76.4, 76.5, 75.9, 75.3, 75.5, 74.8];
+  return {
+    ...state, demo: true,
+    profile: { age: 29, sex: 'f', height: 168, weight: 76.8, activity: 2, level: 0, days: 3, mode: 'home', adapt: true },
+    goal: { weight: 69, date: shift(date, 90), start: 76.8 },
+    measurements: history.map((weight, index) => ({ date: shift(date, (index - 6) * 4), weight, waist: [86, 85.6, 85.2, 84.5, 84.4, 84, 83.5][index] })),
+    meals: [
+      { id: 'sample1', date, name: 'Yến mạch và sữa chua', kcal: 380, slot: 0 },
+      { id: 'sample2', date, name: 'Cơm gạo lứt và ức gà', kcal: 540, slot: 1 },
+      { id: 'sample3', date, name: 'Táo và hạnh nhân', kcal: 260, slot: 2 }
+    ],
+    sessions: [-2, -4].map((offset, index) => ({ id: 'sampleSession' + index, date: shift(date, offset), name: 'Sức mạnh toàn thân', effort: 'ok', kcal: 78, created: index }))
+  };
+}

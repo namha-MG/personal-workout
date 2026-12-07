@@ -1,0 +1,23 @@
+# Bền
+
+Ứng dụng tiếng Việt để lập kế hoạch tập luyện, theo dõi cân nặng, vòng bụng và năng lượng hằng ngày. Lần đầu mở ứng dụng, chọn **Dùng dữ liệu của tôi** trong **Hồ sơ & mục tiêu** để bắt đầu nhật ký riêng. Dữ liệu lưu trong trình duyệt đang dùng.
+
+## Chạy cục bộ
+
+Yêu cầu Node.js 20 trở lên.
+
+```sh
+npm start
+```
+
+Mở [bản chạy cục bộ](http://127.0.0.1:4173). Dùng `npm test` để kiểm tra logic và `npm run build` để tạo thư mục `dist/`.
+
+## GitHub Pages
+
+Workflow `.github/workflows/pages.yml` kiểm thử và triển khai thư mục `dist/` mỗi khi nhánh `main` được cập nhật. Trong **Settings → Pages → Build and deployment**, chọn **GitHub Actions**. Có thể chạy lại workflow **Deploy GitHub Pages** từ tab **Actions** sau khi bật Pages.
+
+## Cách tính
+
+- BMI theo [phân loại người trưởng thành của CDC](https://www.cdc.gov/bmi/adult-calculator/bmi-categories.html). BMR dùng công thức [Mifflin–St Jeor](https://pubmed.ncbi.nlm.nih.gov/2305711/). TDEE dùng BMR nhân hệ số vận động.
+- Mục tiêu nạp dùng mức duy trì hoặc mức thâm hụt vừa phải tùy hồ sơ và cân nặng mục tiêu. Năng lượng từ nhật ký vận động hiển thị riêng. Các giá trị là ước tính.
+- Giáo án dùng lịch và trình độ đã chọn. Cường độ thay đổi dựa trên cảm nhận các buổi gần đây và xu hướng cân nặng. Clip và hình động tác là mô phỏng kèm chỉ dẫn tiếng Việt.
