@@ -236,7 +236,7 @@ function exerciseCard(phase, target, weight, rounds, atHome) {
     return `<article class="home-exercise-card"><header><h4>${safe(e.name)}</h4><p>${target}</p><p class="exercise-kcal">${safe(label)}</p></header>
       ${guide ? `<iframe class="card-video card-video-embed" src="${safe(guide.embed)}" title="${safe(e.name)} · Muscle &amp; Strength" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>
         <p class="card-video-credit">Video từ ${referenceLink(guide.source)}${guide.variant ? ` <span>${safe(guide.variant)}</span>` : ''}</p>
-        <details class="card-video-fallback"><summary>Video minh họa của Vào Guồng</summary>${localVideo}</details>` : `${localVideo}<p class="card-video-credit">Video minh họa của Vào Guồng</p>`}
+        <details class="card-video-fallback"><summary>Video minh họa của Vào Guồng</summary>${localVideo}</details>` : `${localVideo}<p class="card-video-credit">Video minh họa của Vào Guồng.${e.source ? ` Xem thêm tại ${referenceLink(e.source)}.` : ''}</p>`}
       ${button('Kỹ thuật động tác', 'exercise', '', 'secondary card-exercise-details', `data-value="${id}" data-estimate="${safe(label)}" aria-label="Kỹ thuật động tác ${safe(e.name)}"`)}</article>`;
   }
   return `<button class="exercise-card" data-action="exercise" data-value="${id}" data-estimate="${safe(label)}"><img src="./assets/${id}.svg" alt="" loading="lazy"><div><strong>${e.name}</strong><span>${target}</span><span class="exercise-kcal">${safe(label)}</span></div><span class="play-icon">${icon('play', 17)}</span></button>`;

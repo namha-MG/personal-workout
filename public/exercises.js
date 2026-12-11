@@ -14,11 +14,6 @@ const muscleStrengthVideo = (path, id, variant = '') => ({
 export const homeExerciseVideos = {
   incline: muscleStrengthVideo('incline-push-ups.html', 'I-UcpGYK5cM'),
   lunge: muscleStrengthVideo('rear-bodyweight-lunge.html', 'hufyk-2xQ5g'),
-  calf: {
-    source: { label: 'Muscle & Strength', url: 'https://www.muscleandstrength.com/exercises/floor-calf-raise.html' },
-    embed: 'https://player.vimeo.com/video/756793493?playsinline=1',
-    variant: 'Bạn có thể vịn tường để giữ thăng bằng.'
-  },
   squat: muscleStrengthVideo('bodyweight-squat.html', '0PboqagHAjs', 'Video minh họa biến thể đặt tay sau đầu.'),
   pushup: muscleStrengthVideo('wall-push-up', '-VmCZ7BuAbQ'),
   bridge: muscleStrengthVideo('bodyweight-glute-bridge', 'mm4wbmtDrUc'),
