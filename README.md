@@ -1,4 +1,4 @@
-# Bền
+# Vào Guồng
 
 Ứng dụng tiếng Việt để lập kế hoạch tập luyện, theo dõi cân nặng, vòng bụng và năng lượng hằng ngày. Lần đầu mở ứng dụng, chọn **Dùng dữ liệu của tôi** trong **Hồ sơ & mục tiêu** để bắt đầu nhật ký riêng. Dữ liệu lưu trong trình duyệt đang dùng.
 

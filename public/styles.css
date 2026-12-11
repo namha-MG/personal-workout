@@ -26,8 +26,8 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .skip:focus { top: 1rem; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .sidebar { width: 232px; position: fixed; inset: 0 auto 0 0; display: flex; flex-direction: column; padding: 32px 17px 23px; border-right: 1px solid #252934; background: #14171e; z-index: 3; }
-.brand { display: flex; align-items: center; gap: 12px; margin: 0 7px 48px; font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -.055em; }
-.brand img { width: 44px; height: 44px; }
+.brand { display: flex; align-items: center; gap: 10px; margin: 0 5px 48px; font-size: 26px; font-weight: 800; line-height: 1; letter-spacing: -.055em; white-space: nowrap; }
+.brand img { flex: 0 0 auto; width: 44px; height: 44px; }
 .brand-dot { color: var(--green); }
 .brand small { display: block; margin-top: 6px; color: var(--subtle); font-size: 10px; font-weight: 700; letter-spacing: .115em; white-space: nowrap; }
 .sidebar nav { display: grid; gap: 5px; }
@@ -153,6 +153,18 @@ main:focus { outline: none; }
 .exercise-card strong, .exercise-card span { display: block; }
 .exercise-card div span { color: var(--subtle); font-size: .78rem; }
 .exercise-card div .exercise-kcal, .exercise-controls .exercise-kcal { color: var(--green); margin-top: 2px; font-weight: 700; }
+.home-exercise-card { display: grid; gap: 8px; align-content: start; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--raised); }
+.home-exercise-card h4 { margin: 0 0 3px; font-size: 1rem; }
+.home-exercise-card p { margin: 0; font-size: .85rem; color: var(--subtle); }
+.home-exercise-card .exercise-kcal { color: var(--green); font-weight: 700; }
+.card-video { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 7px; background: #141a16; }
+.card-video-embed { min-height: 200px; }
+.card-video::cue { color: #fff; background: #182922; }
+.card-video-credit a, .card-video-fallback summary { color: var(--green); }
+.card-video-credit span { display: block; }
+.card-video-fallback summary { cursor: pointer; font-size: .85rem; padding: 9px 0; }
+.card-video-fallback[open] .card-video { margin-top: 4px; }
+.card-exercise-details { justify-self: start; min-height: 44px; }
 .play-icon { color: var(--green); }
 .meal-list { display: grid; gap: 8px; }
 .meal { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 11px; background: var(--raised); }
@@ -258,8 +270,8 @@ dialog[data-kind="exercise"] { width: min(900px, calc(100% - 20px)); padding: cl
   .sidebar nav a span { position: static; width: auto; height: auto; clip-path: none; white-space: normal; overflow: visible; font-size: .7rem; }
   .topbar { min-height: 57px; padding: max(7px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 7px max(12px, env(safe-area-inset-left)); }
   .today-date, .breadcrumb > span { display: none; }
-  .breadcrumb { font-size: 0; }
-  .breadcrumb strong { font-size: .86rem; }
+  .breadcrumb { font-size: .8rem; }
+  .breadcrumb span { margin-inline: 4px; }
   main { padding: 13px max(12px, env(safe-area-inset-right)) calc(82px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
   .button, .segmented .button, .range-row .button { min-height: 44px; white-space: normal; line-height: 1.2; }
   .button.icon-button { min-width: 44px; }

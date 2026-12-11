@@ -5,6 +5,27 @@ export const homeWorkoutReferences = [
   { label: 'Muscle & Strength · Giáo án toàn thân dùng trọng lượng cơ thể', url: 'https://www.muscleandstrength.com/workouts/full-body-bodyweight-workout.html' }
 ];
 
+const muscleStrengthVideo = (path, id, variant = '') => ({
+  source: { label: 'Muscle & Strength', url: 'https://www.muscleandstrength.com/exercises/' + path },
+  embed: 'https://www.youtube-nocookie.com/embed/' + id + '?playsinline=1&rel=0',
+  variant
+});
+
+export const homeExerciseVideos = {
+  incline: muscleStrengthVideo('incline-push-ups.html', 'I-UcpGYK5cM'),
+  lunge: muscleStrengthVideo('rear-bodyweight-lunge.html', 'hufyk-2xQ5g'),
+  calf: {
+    source: { label: 'Muscle & Strength', url: 'https://www.muscleandstrength.com/exercises/floor-calf-raise.html' },
+    embed: 'https://player.vimeo.com/video/756793493?playsinline=1',
+    variant: 'Bạn có thể vịn tường để giữ thăng bằng.'
+  },
+  squat: muscleStrengthVideo('bodyweight-squat.html', '0PboqagHAjs', 'Video minh họa biến thể đặt tay sau đầu.'),
+  pushup: muscleStrengthVideo('wall-push-up', '-VmCZ7BuAbQ'),
+  bridge: muscleStrengthVideo('bodyweight-glute-bridge', 'mm4wbmtDrUc'),
+  deadbug: muscleStrengthVideo('dead-bug', 'eEhoSeBFoBk'),
+  bird: muscleStrengthVideo('contralateral-bird-dog', 'DFdLL82SEiw')
+};
+
 export const weightLossReferences = {
   walking: { label: 'NHLBI · Kế hoạch đi bộ mẫu', url: 'https://www.nhlbi.nih.gov/health/healthdisp/pdf/tipsheets/Sample-Walking-Program.pdf' },
   activity: { label: 'NIDDK · Vận động phù hợp thể trạng', url: 'https://www.niddk.nih.gov/health-information/weight-management/staying-active-at-any-size' },
