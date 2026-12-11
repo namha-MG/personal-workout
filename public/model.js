@@ -90,31 +90,35 @@ export function adjustment(state, date) {
 export const footballDay = 2;
 export const trainingDays = { 2: [4, 0], 3: [1, 4, 6], 4: [1, 3, 5, 0] };
 const isLightDay = weekday => Math.abs(weekday - footballDay) === 1;
-const perSideExercises = new Set(['bird', 'deadbug', 'row']);
+const perSideExercises = new Set(['bird', 'deadbug', 'row', 'lunge']);
 
 const programs = {
   loss: {
     label: 'Giảm cân',
     name: 'Sức mạnh toàn thân & tim mạch',
-    home: [['squat', 'pushup', 'bridge', 'bird'], ['chair', 'pushup', 'calf', 'deadbug']],
     gym: [['goblet', 'row', 'press', 'bridge'], ['chair', 'press', 'row', 'calf']],
     rest: 60, cardioMinutes: 5
   },
   gain: {
     label: 'Tăng cân',
     name: 'Sức mạnh toàn thân',
-    home: [['squat', 'pushup', 'bridge', 'deadbug'], ['squat', 'pushup', 'bridge', 'bird']],
     gym: [['goblet', 'row', 'press', 'bridge'], ['goblet', 'press', 'row', 'bird']],
     rest: 90, cardioMinutes: 0
   },
   maintain: {
     label: 'Duy trì thể lực',
     name: 'Sức mạnh & thăng bằng',
-    home: [['squat', 'pushup', 'bird', 'deadbug'], ['squat', 'pushup', 'bridge', 'bird']],
     gym: [['goblet', 'press', 'row', 'bird'], ['goblet', 'row', 'press', 'deadbug']],
     rest: 65, cardioMinutes: 2
   }
 };
+
+function homeCircuit(index, level) {
+  const push = level === 0 ? 'pushup' : 'incline';
+  return index === 0
+    ? [level === 0 ? 'chair' : 'squat', push, 'bridge', 'bird']
+    : [level === 0 ? 'squat' : 'lunge', push, 'calf', 'deadbug'];
+}
 
 function goalProgram(goal, weight) {
   if (!goal) return programs.maintain;
@@ -143,8 +147,11 @@ export function plan(state, date, mode, override = false) {
   const level = clamp(p.level + strain.delta, 0, light || capped ? 0 : 2);
   const active = order !== -1 || override;
   const more = p.challenge === 'higher' && !capped && strain.delta >= 0;
-  const type = (order === -1 ? index : order) % program[mode].length;
-  const ids = light ? ['march', 'bird', 'bridge'] : program[mode][type];
+  const mainDays = days.filter(weekday => !isLightDay(weekday));
+  const homeDay = (order === -1 ? index : mainDays.indexOf(index)) % 2;
+  const gymDay = (order === -1 ? index : order) % program.gym.length;
+  const mainCircuit = mode === 'home' ? homeCircuit(homeDay, level) : program.gym[gymDay];
+  const ids = light ? ['march', 'bird', 'bridge'] : mainCircuit;
   const timing = activityTiming[p.activity];
   const rest = (light ? 65 : program.rest) + timing.rest;
   const reduced = level === 0 && strain.delta < 0;
@@ -159,8 +166,9 @@ export function plan(state, date, mode, override = false) {
     const seconds = (light ? 36 : [42, 50, 58][level]) + (id === 'march' ? 9 : 0) + timing.work;
     return { id, reps, perSide, seconds, met: light ? 3 : 4 };
   });
+  const name = mode === 'home' ? 'Toàn thân ' + (homeDay === 0 ? 'A' : 'B') : program.name;
   const workout = {
-    active, days, name: light ? 'Vận động nhẹ quanh buổi đá bóng' : walking ? 'Đi bộ & sức mạnh toàn thân' : program.name,
+    active, days, name: light ? 'Vận động nhẹ quanh buổi đá bóng' : name + (walking ? ' · Ưu tiên đi bộ' : ''),
     goal: program.label, stations, mode, level, rest, rounds, cardioMinutes, note: strain.note, light, capped,
     cardioId: losing ? 'walk' : 'march', cooldown: losing && cardioMinutes > 0
   };

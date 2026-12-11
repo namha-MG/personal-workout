@@ -7,6 +7,10 @@ const stand = [[155,42],[154,61],[151,103],[171,81],[188,85],[153,131],[150,156]
 const squat = [[178,67],[169,83],[134,121],[184,91],[200,83],[164,129],[150,156],[167,96],[190,90],[156,129],[142,156]];
 const reach = [[192,48],[184,68],[161,106],[207,77],[230,75],[139,128],[121,156],[201,69],[229,68],[131,124],[113,156]];
 const wall = [[219,64],[205,80],[171,117],[206,100],[230,75],[145,135],[121,156],[201,90],[229,68],[138,130],[113,156]];
+const inclineStart = [[184,66],[172,82],[142,116],[192,94],[215,104],[124,136],[106,156],[189,92],[211,101],[118,133],[99,156]];
+const inclineDown = [[212,82],[197,98],[154,123],[192,118],[215,104],[129,140],[106,156],[189,113],[211,101],[123,139],[99,156]];
+const lungeLeft = [[159,69],[158,87],[156,124],[171,106],[174,123],[184,124],[184,156],[143,108],[143,122],[141,151],[115,154]];
+const lungeRight = [[159,69],[158,87],[156,124],[170,106],[173,123],[141,151],[116,154],[143,108],[143,122],[181,124],[181,156]];
 const lying = [[94,144],[114,144],[157,146],[134,150],[148,152],[187,113],[209,155],[129,147],[140,150],[183,108],[203,155]];
 const elevated = [[94,144],[114,144],[152,116],[134,150],[148,152],[188,108],[209,155],[129,147],[140,150],[183,105],[203,155]];
 const deadbug = [[94,144],[114,144],[157,146],[116,120],[117,96],[163,111],[191,110],[109,121],[108,98],[154,108],[185,105]];
@@ -32,6 +36,7 @@ const strideMidB = [[155,40],[153,59],[150,100],[153,79],[159,87],[165,121],[150
 const gobletStand = stand.map((point, index) => ({3:[162,79],4:[169,66],7:[155,79],8:[166,65]})[index] ?? point);
 const gobletSquat = squat.map((point, index) => ({3:[175,99],4:[187,83],7:[169,100],8:[184,82]})[index] ?? point);
 const poses = {
+  incline: [inclineStart, inclineDown], lunge: [stand, lungeLeft, stand, lungeRight],
   chair: [chairSeated, chairStanding], calf: [calfStanding, calfRaised],
   walk: [strideA, strideMidA, strideB, strideMidB],
   squat: [stand, squat], pushup: [reach, wall], bridge: [lying, elevated],
@@ -41,6 +46,8 @@ const poses = {
 };
 
 const cues = {
+  incline: ['Giữ thân thẳng, hạ ngực về phía bàn.', 'Đẩy lên có kiểm soát.'],
+  lunge: ['Bước lùi và gập hai gối trong biên độ vừa sức.', 'Dồn lực qua chân trước để đứng lên.', 'Đổi chân, giữ thân thẳng.', 'Đứng lên và trở về vị trí đầu.'],
   chair: ['Nghiêng nhẹ về trước, đứng lên bằng hai chân.', 'Đẩy hông ra sau và ngồi xuống chậm.'],
   calf: ['Bám nhẹ điểm tựa, nhón hai gót.', 'Hạ gót từ từ về sàn.'],
   walk: ['Bước tự nhiên và thả lỏng vai.', 'Giữ bước ngắn, đặt chân nhẹ.', 'Vung tay đối diện chân bước.', 'Giữ nhịp còn nói được trọn câu.'],
@@ -71,6 +78,11 @@ function figure(id, pose) {
   const line = (a, b, color, weight) => shapes.push({ a, b, color, weight });
   const circle = (a, color, radius) => line(a, a, color, radius * 2);
   if (id === 'pushup') line([234, 40], [234, 157], 'prop', 4);
+  if (id === 'incline') {
+    line([209, 108], [254, 108], 'prop', 5);
+    line([219, 111], [219, 158], 'prop', 3);
+    line([250, 111], [250, 158], 'prop', 3);
+  }
   if (id === 'row') {
     line([72, 125], [117, 125], 'prop', 5);
     line([77, 127], [77, 157], 'prop', 3);

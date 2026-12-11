@@ -72,8 +72,7 @@ test('Walking-focused weight loss keeps strength sets and adds a walk, warmup an
   for (const mode of ['home', 'gym']) {
     delete state.profile.lossMode;
     const blended = plan(state, thursday, mode);
-    assert.ok(blended.stations.some(item => item.id === 'chair'));
-    assert.ok(blended.stations.some(item => item.id === 'calf'));
+    assert.equal(blended.stations.length, 4);
     state.profile.lossMode = 'walking';
     const walking = plan(state, thursday, mode);
     assert.equal(walking.rounds, 2);
@@ -92,6 +91,22 @@ test('Walking-focused weight loss keeps strength sets and adds a walk, warmup an
   }
   state.goal = null;
   assert.equal(plan(state, thursday, 'home').cardioId, 'march');
+});
+
+test('At-home circuits alternate on main training days and progress to harder bodyweight variants', () => {
+  const saturday = shift(thursday, 2);
+  const state = { ...personalState(), profile: { ...profile, level: 0 } };
+  const ids = day => plan(state, day, 'home').stations.map(item => item.id);
+  assert.deepEqual(ids(thursday), ['chair', 'pushup', 'bridge', 'bird']);
+  assert.deepEqual(ids(saturday), ['squat', 'pushup', 'calf', 'deadbug']);
+  state.profile.level = 1;
+  assert.deepEqual(ids(thursday), ['squat', 'incline', 'bridge', 'bird']);
+  assert.deepEqual(ids(saturday), ['lunge', 'incline', 'calf', 'deadbug']);
+  const lunge = timeline(plan(state, saturday, 'home')).find(phase => phase.kind === 'work' && phase.id === 'lunge');
+  assert.equal(lunge.perSide, true);
+  assert.equal(lunge.reps, 6);
+  assert.deepEqual(ids(date), ['march', 'bird', 'bridge']);
+  assert.equal(plan(state, shift(date, 1), 'home', true).active, false);
 });
 
 test('Tuesday is reserved for football and nearby workouts are light', () => {

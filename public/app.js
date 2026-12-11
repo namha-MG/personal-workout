@@ -1,5 +1,5 @@
 import { activityLabels, bmiLabel, clamp, day, dayIndex, demoState, footballDay, levelLabels, locationLabels, lossModeLabels, mealLabels, measurements, menu, metrics, number, personalState, phaseCalories, plan, shift, timeline, totals, workoutCalories } from './model.js';
-import { exercises, weightLossReferences } from './exercises.js';
+import { exercises, homeWorkoutReferences, weightLossReferences } from './exercises.js';
 
 const icons = {
   grid: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
@@ -196,6 +196,7 @@ function workoutPage() {
   const challengePicker = `<div class="workout-challenge"><strong>Mức thử thách</strong><div class="segmented" role="group" aria-label="Mức thử thách">${[['standard', 'Tiêu chuẩn'], ['higher', 'Tăng tải']].map(([id, title]) => button(title, 'challenge', '', challenge === id ? 'selected' : '', `data-value="${id}" aria-pressed="${challenge === id}"`)).join('')}</div></div>`;
   const lossMode = p.lossMode ?? 'mixed';
   const isLossPlan = w.goal === 'Giảm cân';
+  const references = p.mode === 'home' ? [...homeWorkoutReferences, ...Object.values(weightLossReferences)] : Object.values(weightLossReferences);
   const lossPicker = isLossPlan ? `<div class="workout-challenge"><strong>Cách tập giảm cân</strong><div class="segmented" role="group" aria-label="Cách tập giảm cân">${Object.entries(lossModeLabels).map(([id, title]) => button(title, 'loss-mode', '', lossMode === id ? 'selected' : '', `data-value="${id}" aria-pressed="${lossMode === id}"`)).join('')}</div></div>` : '';
   return header + `
     <div class="workout-layout"><section class="panel">${panelHeader(w.active ? w.name : 'Ngày phục hồi', selectedDate, workoutDate === today && w.active ? button(session ? 'Tiếp tục buổi tập' : 'Bắt đầu tập', 'start-workout', 'play', 'primary') : '')}
@@ -208,7 +209,7 @@ function workoutPage() {
     <p class="body-note">Mức vận động thường ngày điều chỉnh thời gian tập và nghỉ. ${isLossPlan && lossMode === 'walking' && !w.light ? 'Ở chế độ Ưu tiên đi bộ, Tăng tải thêm 2 phút đi bộ khi thể trạng và nhật ký cho phép.' : 'Tăng tải thêm một hiệp mỗi bài khi thể trạng và nhật ký cho phép.'}</p>
     <p class="body-note">${w.light ? 'Buổi sát ngày đá bóng ưu tiên bài nhẹ. ' : ''}${w.note}${w.capped ? ' Giáo án ưu tiên mức khởi đầu dựa trên BMI hiện tại.' : ''}</p>
     <p class="body-note">Khởi động 5 phút. Tập có kiểm soát và kết thúc hiệp khi vẫn có thể thực hiện thêm vài lần với kỹ thuật tốt. Dừng nếu thấy đau hoặc chóng mặt.</p>${link('Chỉnh hồ sơ', 'ho-so', 'user', 'secondary')}
-    <details class="workout-sources"><summary>Nguồn giáo án giảm cân</summary><ul>${Object.values(weightLossReferences).map(reference => `<li>${referenceLink(reference)}</li>`).join('')}</ul>${isLossPlan ? '' : link('Đặt mục tiêu giảm cân', 'ho-so', 'target', 'text-button')}</details></aside></div>`;
+    <details class="workout-sources"><summary>${p.mode === 'home' ? 'Nguồn giáo án tại nhà' : 'Nguồn giáo án giảm cân'}</summary><ul>${references.map(reference => `<li>${referenceLink(reference)}</li>`).join('')}</ul>${isLossPlan ? '' : link('Đặt mục tiêu giảm cân', 'ho-so', 'target', 'text-button')}</details></aside></div>`;
 }
 
 function referenceLink(reference) {
